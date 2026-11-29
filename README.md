@@ -206,3 +206,61 @@ The 17/11 predictions held: extinction risk falls steeply with initial size, it'
 - write the run-all and submit/combine scripts, the HPC notes and the script overview
 
 I ran every command on the HPC myself and checked the results (`.e` files, the numbers, the rendered figure). Useful prompts: "explain to me how this code is running from top to bottom"; "how does the overall HPC know when the jobs are done?".
+
+### 2026-11-29 18:50 – Part 1 tweaks, coalescence lecture, Part 2 design and first functions
+
+**What I did since the last entry.**
+- **Part 1 (23/11):**
+    - Panel b's y axis now runs from 0 to 0.5 instead of 0 to 1. The highest upper CI is 0.44, so nothing is cut off.
+    - I removed the "800 stochastic simulations per initial size" subtitle. The number of simulations has to go in the caption instead.
+    - Only the plot had changed, so I redrew it from the saved results without rerunning the HPC.
+- **Working directory problem (Part 1).** Sourcing `code/part1_run_all.R` from R gave `Found 0 HPC result files`, even though all 20 files were there. My R session's working directory wasn't the project root, so the relative path `results/part1_hpc` pointed at the wrong folder. Every Part 1 script (and the Part 2 script) now moves to the project root itself, so it can be run from any directory. I tested this by running the scripts from `/`.
+- **Lecture 7, coalescence (26/11):** notes with worked examples and figures in `notes/Coalescence.md`. It took me several attempts to understand. What finally worked was a 4-individual example read forwards and then backwards. Key points for Part 2:
+    - Coalescence produces an *equilibrium snapshot* without a burn-in, so it could make panel b (the stretch goal) but not panel a.
+    - It gives a check: the expected equilibrium richness for J = 100, ν = 0.1 is about 25.9.
+- **Part 2 planning (27/11):** compiled everything relevant from the brief and lectures into `notes/Part2_Neutral_model.md`, with 17 design questions to answer before coding.
+
+**Part 2 design decisions** (questions 1–11; reasoning in section 8b of `notes/Part2_Neutral_model.md`):
+
+| Question | Decision |
+|---|---|
+| Q1 new species labels | A counter `next_label` that only goes up, starting at J + 1. Rejected "biggest label + 1", because it can reuse an extinct species' label. |
+| Q2 richness | The number of *different* labels. (I first said "how many are repeated", but that's abundance, not richness.) |
+| Q3 choosing the parent | Pick a random **position** other than the dead one, not a random species label. Picking labels would make rare species reproduce too often. |
+| Q4 odd J | J/2 steps rounded **up**. J must be ≥ 2. |
+| Q5 panel a recording | Record generation 0 and every generation after it, so T + 1 values (201, not 200). |
+| Q6 burn-in | In progress. Must grow with J and as ν shrinks. I first suggested θ, but θ measures diversity, not time, and gets the ν direction backwards. To be set from panel a experiments. |
+| Q7 snapshots | Not every step, because neighbouring snapshots are near-copies (autocorrelation). Choose a gap in generations and a number of snapshots. |
+| Q8 averaging octaves | Pad shorter octave vectors with zeros at the end before adding. Plain `+` in R recycles the shorter vector and gives wrong numbers. |
+| Q9 panel b start | Carry on from panel a's runs instead of starting again. Their generations count towards the burn-in. |
+| Q10 1-minute limit | Cost grows like J² (10× J means 100× time). Predict, then adapt: cut the number of snapshots first, based on a step budget rather than measured seconds, so the figure is identical on any computer. |
+| Q11 seed | `set.seed()` once at the top, never inside a function. |
+
+**Code written** (`code/part2_neutral_model.R`): a flat set of small functions, with none defined inside another.
+- `init_community_max`, `init_community_min`
+- `species_richness`, `species_abundance`, `octaves`
+- `neutral_step`: one death and one birth, returning the community and `next_label` together in a list
+- `neutral_generation`: ceiling(J/2) steps
+- `neutral_time_series`: **in progress**
+
+Checks are in `code/test_part2.R` (each prints PASS/FAIL, expected and got). 30 checks passed before I started `neutral_time_series`.
+
+**Problems.**
+- **Bug in `neutral_step`:** I picked the parent from 1 to J instead of 1 to J − 1. Then the "skip the dead position" shift could produce position J + 1, which doesn't exist, so `NA` labels appeared and spread until the whole community was `NA`. A 20-step trace showed it; the 5000-step "no NA" check now guards against it.
+- **Pasting console examples into functions.** I put the try-it examples and the checks inside my functions. Code after `return()` never runs. In one case I ended up with a function defined inside another, so `neutral_generation` returned a function instead of a community. Lesson: try things in the console, and put only the final function in the file.
+- **Using `J` inside a function that has no `J` input.** R silently used the `J = 100` from the parameter block, which would break for other community sizes. Inside a function, only use the names from its `function(...)` line.
+- **Syntax in general.** I found R syntax hard to follow (arguments vs variables, lists, `$`). Line-by-line traces with real numbers helped most.
+
+**Change to the plan.** The Part 2 figure was planned for 25/11, so I'm still about 4 days behind. Next:
+1. Finish `neutral_time_series`.
+2. Plot the two richness curves to choose the burn-in (Q6).
+3. Write the equilibrium octaves and `sum_vect`, then the figure.
+
+**AI use.** I used Claude Code to:
+- explain Lecture 7 (notes, figures, worked examples) and compile the Part 2 notes;
+- give feedback on my answers to the design questions;
+- give me fill-in-the-blank templates and hints for each function. I wrote the function bodies from these. For `neutral_time_series`, when I got stuck, it showed me the completed function with each line explained;
+- find and explain my bugs, and delete leftover pasted examples from my functions;
+- make the Part 1 scripts find the project root.
+
+I asked it not to write the Part 2 model code for me. Useful prompts: "explain neutral generation to me a bit more"; "where are we defining generations?".
