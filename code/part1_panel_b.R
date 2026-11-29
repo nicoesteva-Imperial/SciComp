@@ -3,7 +3,7 @@
 # Reads the RDA files written by the HPC jobs (code/part1_hpc.R), pools all
 # simulations, and computes P(extinction after 120 steps) for each initial size.
 #
-# Run from the project root (locally, after copying the HPC results back):
+# Run locally from any directory, after copying the HPC results back:
 #     Rscript code/part1_panel_b.R
 # To test on the local test files instead:
 #     Rscript code/part1_panel_b.R sandbox/part1_hpc_test
@@ -12,6 +12,15 @@
 #   results/part1_panel_b_summary.rda  (test run: in the test folder) the 4 data points (+ confidence intervals);
 #                                      small, so the figure can be remade without the HPC
 #   results/part1_panel_b.pdf          preview plot of panel b on its own
+
+# Go to the project root (the folder above code/), so the relative paths below
+# work from any directory, whether this file is sourced or run with Rscript.
+local({
+  f <- unlist(lapply(sys.frames(), function(e) e$ofile))   # set by source()
+  if (is.null(f)) f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))  # set by Rscript
+  if (length(f) > 0) setwd(dirname(dirname(normalizePath(tail(f, 1)))))
+  if (!dir.exists("code")) stop("Could not find the project root: setwd() to the SCSE folder and retry.")
+})
 
 
 # ---------------------------------------------------------------------------

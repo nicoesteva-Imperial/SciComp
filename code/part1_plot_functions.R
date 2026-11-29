@@ -60,7 +60,7 @@ plot_panel_b <- function(panel_b) {
   # widen the x range a little (log axis, so multiply) so the value labels
   # above the first and last points are not cut off by the plot border
   x_range <- range(panel_b$initial_size) * c(0.75, 1.35)
-  plot(panel_b$initial_size, panel_b$p_extinct, log = "x", ylim = c(0, 1), xlim = x_range,
+  plot(panel_b$initial_size, panel_b$p_extinct, log = "x", ylim = c(0, .5), xlim = x_range,
        xaxt = "n", pch = 19, cex = 1.3, las = 1,
        xlab = "Initial population size (adults, log scale)",
        ylab = "Probability of extinction (after 120 months)",
@@ -73,8 +73,6 @@ plot_panel_b <- function(panel_b) {
        pos = 3, cex = 0.8)
   legend("topright", c("proportion of runs extinct", "95% confidence interval"),
          pch = c(19, NA), lty = c(NA, 1), bty = "n", cex = 0.8)
-  mtext(sprintf("%d stochastic simulations per initial size", panel_b$n_runs[1]),
-        side = 3, line = 0.2, cex = 0.8)
 }
 
 

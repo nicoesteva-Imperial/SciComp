@@ -1,5 +1,5 @@
 # Unit tests for the Part 1 demographic model
-# Run from the project root:  Rscript code/test_demographic.R
+# Run (from any directory):  Rscript code/test_demographic.R
 #
 # HOW TESTING WORKS (testthat package)
 #   test_that("description", { ... }) groups some checks under a name.
@@ -20,6 +20,15 @@
 #       (whole numbers, nobody created from nothing, extinction is permanent)
 #   (b) reproducibility: with the same seed, the same "random" numbers come out
 #   (c) averages: over many runs, the mean should match the deterministic model
+
+# Go to the project root (the folder above code/), so the relative paths below
+# work from any directory, whether this file is sourced or run with Rscript.
+local({
+  f <- unlist(lapply(sys.frames(), function(e) e$ofile))   # set by source()
+  if (is.null(f)) f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))  # set by Rscript
+  if (length(f) > 0) setwd(dirname(dirname(normalizePath(tail(f, 1)))))
+  if (!dir.exists("code")) stop("Could not find the project root: setwd() to the SCSE folder and retry.")
+})
 
 library(testthat)
 source("code/Demographic.R")            # the model functions

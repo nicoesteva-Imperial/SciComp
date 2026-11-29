@@ -4,10 +4,19 @@
 # 100 adults (red) and 10 adults (blue). Deterministic model = solid line,
 # stochastic runs = dashed lines. Runs locally (no HPC needed).
 #
-# Run from the project root:  Rscript code/part1_panel_a.R
+# Run (from any directory):  Rscript code/part1_panel_a.R
 # Outputs:
 #   results/part1_panel_a.rda  data (re-used later for the final 2-panel figure)
 #   results/part1_panel_a.pdf  preview plot of panel a on its own
+
+# Go to the project root (the folder above code/), so the relative paths below
+# work from any directory, whether this file is sourced or run with Rscript.
+local({
+  f <- unlist(lapply(sys.frames(), function(e) e$ofile))   # set by source()
+  if (is.null(f)) f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))  # set by Rscript
+  if (length(f) > 0) setwd(dirname(dirname(normalizePath(tail(f, 1)))))
+  if (!dir.exists("code")) stop("Could not find the project root: setwd() to the SCSE folder and retry.")
+})
 
 source("code/Demographic.R")            # model functions
 source("code/demographic_parameters.R") # matrices, clutch distribution, state_initialise_adult()

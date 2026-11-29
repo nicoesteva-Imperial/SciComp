@@ -4,8 +4,17 @@
 #   results/part1_panel_a.rda          made by code/part1_panel_a.R
 #   results/part1_panel_b_summary.rda  made by code/part1_panel_b.R
 #
-# Run from the project root:  Rscript code/part1_figure.R
+# Run (from any directory):  Rscript code/part1_figure.R
 # Output:  results/part1_figure.pdf
+
+# Go to the project root (the folder above code/), so the relative paths below
+# work from any directory, whether this file is sourced or run with Rscript.
+local({
+  f <- unlist(lapply(sys.frames(), function(e) e$ofile))   # set by source()
+  if (is.null(f)) f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))  # set by Rscript
+  if (length(f) > 0) setwd(dirname(dirname(normalizePath(tail(f, 1)))))
+  if (!dir.exists("code")) stop("Could not find the project root: setwd() to the SCSE folder and retry.")
+})
 
 source("code/part1_plot_functions.R")
 

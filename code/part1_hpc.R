@@ -16,6 +16,15 @@
 #   To test another job number locally:  PBS_ARRAY_INDEX=2 Rscript code/part1_hpc.R
 #   (that writes to results/, like a real job; delete it afterwards)
 
+# Go to the project root (the folder above code/), so the relative paths below
+# work from any directory, whether this file is sourced or run with Rscript.
+local({
+  f <- unlist(lapply(sys.frames(), function(e) e$ofile))   # set by source()
+  if (is.null(f)) f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))  # set by Rscript
+  if (length(f) > 0) setwd(dirname(dirname(normalizePath(tail(f, 1)))))
+  if (!dir.exists("code")) stop("Could not find the project root: setwd() to the SCSE folder and retry.")
+})
+
 start_time <- proc.time()[["elapsed"]]   # timer (lecture 1: build one in)
 
 source("code/Demographic.R")
