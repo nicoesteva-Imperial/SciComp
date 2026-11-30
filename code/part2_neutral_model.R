@@ -26,6 +26,9 @@ T_gen <- 200    # length of the panel a time series, in generations
 nu    <- 0.1    # speciation rate
 seed  <- 2026   # random seed, so the figure is reproduced exactly
 
+n_snapshots <- 100   # panel b: number of equilibrium snapshots averaged (design Q7)
+gap         <- 5     # panel b: generations between snapshots (design Q7)
+
 set.seed(seed)   # once, here, before anything random (design question 11)
 
 
@@ -141,3 +144,129 @@ neutral_time_series <- function(community, nu, generations, next_label) {
   }
   return(list(richness = richness, community = community, next_label = next_label))
 }
+
+
+# ---------------------------------------------------------------------------
+# Step 4: drawing panel a
+# ---------------------------------------------------------------------------
+
+# Panel a: species richness over time from both starting communities.
+# Input:  richness_max - richness vector from the maximum-richness start
+#         richness_min - richness vector from the minimum-richness start
+#         (both of length generations + 1, from neutral_time_series)
+#         nu           - speciation rate (only used in the subtitle)
+# Output: draws the plot (nothing is returned)
+plot_panel_a <- function(richness_max, richness_min, nu) {
+  n_generations <- length(richness_max)-1
+  generations <- 0:n_generations
+
+  plot(generations, richness_max, type = "l", col = "red",
+    ylim = c(0, max(richness_max, richness_min)),
+    xlab = "Time (generations)", ylab = "Species richness")
+  lines(generations,richness_min, col = "blue")
+  title("Species richness over time")
+  # subtitle built from the real values; richness_max[1] is J (the max start
+  # has J species at generation 0), so it updates if the parameters change
+  mtext(paste0("J = ", richness_max[1], ", nu = ", nu), side = 3, line = 0.4, cex = 0.9)
+  
+  legend("topright",
+    legend = c("Maximum initial richness", "Minimum initial richness"),
+    col = c("red","blue"), lty = 1, bty = "n")
+
+  
+}
+
+
+# ---------------------------------------------------------------------------
+# Step 5: panel b (average octaves at equilibrium)
+# ---------------------------------------------------------------------------
+
+# Adds two vectors of possibly different lengths, padding the shorter one
+# with zeros at the END first (design Q8).
+# Input:  x, y - two numeric vectors
+# Output: their sum, as long as the longer one, e.g. c(3,2,1,1,1) and
+#         c(4,2,2,1,0,1) give 7 4 3 2 1 1
+sum_vect <- function(x, y) {
+  longest <- max(length(x), length(y))
+  x <- c(x, rep(0, longest - length(x)))
+  y <- c(y, rep(0, longest - length(y)))
+  return(x + y)
+}
+
+# Average octaves at equilibrium: carries on from a community, burns in,
+# then takes snapshots `gap` generations apart and averages their octaves
+# (design Q6, Q7, Q9).
+# Input:  community, nu, next_label - where the run currently is
+#         burn_in     - generations to run before the first snapshot
+#         n_snapshots - how many snapshots to average
+#         gap         - generations between snapshots
+# Output: the average octave vector
+equilibrium_octaves <- function(community, nu, next_label, burn_in, n_snapshots, gap) {
+  for (g in seq_len(burn_in)){
+    result <- neutral_generation(community, nu, next_label)
+    community <- result$community
+    next_label <- result$next_label
+  }
+
+  total <- numeric(0)
+  for (s in seq_len(n_snapshots)) {
+      for (s in seq_len(gap)) {
+        result <- neutral_generation(community, nu, next_label)
+        community <- result$community
+        next_label <- result$next_label
+    }
+    photo <- octaves(species_abundance(community))
+    total <- sum_vect(total, photo)
+  }
+
+  return(total/n_snapshots)
+}
+
+
+
+
+
+# Panel b: bar plot of the average octaves from both starting communities.
+# Input:  octaves_max, octaves_min - average octave vectors (may differ in length)
+# Output: draws the plot (nothing is returned)
+plot_panel_b <- function(octaves_max, octaves_min) {
+  
+    # 1. same length
+  n <- max(length(octaves_max), length(octaves_min))   # max(5, 5) = 5
+  octaves_max <- sum_vect(octaves_max, numeric(n))     # 10.05 7.21 5.27 2.87 0.75 (already 5 long)
+  octaves_min <- sum_vect(octaves_min, numeric(n))     #  9.93 7.24 5.48 2.98 0.68 (already 5 long)
+
+  # 2. bar labels
+  lower  <- 2^(0:(n - 1))                              # 2^0 2^1 2^2 2^3 2^4 = 1 2 4 8 16
+  upper  <- 2^(1:n) - 1                                # 2^1-1 ... 2^5-1   = 1 3 7 15 31
+  labels <- ifelse(lower == upper, lower, paste0(lower, "-", upper))
+                                                       # "1" "2-3" "4-7" "8-15" "16-31"
+
+  # 3. the bars
+  barplot(rbind(octaves_max, octaves_min), beside = TRUE, col = c("red", "blue"),
+          names.arg = labels, las = 2,
+          xlab = "Species abundance (individuals)", ylab = "Mean number of species")
+
+  # 4. title and legend
+  title("Species abundance distribution at equilibrium")
+  legend("topright", legend = c("Maximum initial richness", "Minimum initial richness"),
+         fill = c("red", "blue"), bty = "n")
+}
+
+
+# ===========================================================================
+# RUN: everything above only defines functions. This part uses them with the
+# parameters at the top of the script and saves the figure.
+# ===========================================================================
+
+# Panel a: one run from each starting community. The counter starts at J + 1
+# for both, so new species never reuse a starting label (design Q1).
+run_max <- neutral_time_series(init_community_max(J), nu, T_gen, J + 1)
+run_min <- neutral_time_series(init_community_min(J), nu, T_gen, J + 1)
+
+# Save the figure (panel b will be added next to panel a later).
+dir.create("results", showWarnings = FALSE)   # make results/ if it is missing
+pdf("results/part2_neutral_model.pdf", width = 7, height = 5)
+plot_panel_a(run_max$richness, run_min$richness, nu)
+invisible(dev.off())   # close the PDF; invisible() stops it printing "null device 1"
+cat("Saved results/part2_neutral_model.pdf\n")

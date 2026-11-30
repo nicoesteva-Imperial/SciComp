@@ -100,5 +100,22 @@ check("J = 11, nu = 1: ceiling(5.5) = 6 steps, so 12 -> 18", r$next_label, 18)
 check("J = 1 stops with an error",
       inherits(try(neutral_generation(1, 0.1, 2), silent = TRUE), "try-error"), TRUE)
 
+cat("\n--- neutral_time_series ---\n")
+r <- neutral_time_series(init_community_max(20), 0.1, 50, 21)
+check("50 generations give 51 richness values", length(r$richness), 51)
+check("first value = J for the max start", r$richness[1], 20)
+r <- neutral_time_series(init_community_min(20), 0.1, 50, 21)
+check("first value = 1 for the min start", r$richness[1], 1)
+r <- neutral_time_series(init_community_max(20), 0.1, 0, 21)
+check("0 generations give just the starting value", r$richness, 20)
+check("returns the final community too", length(r$community), 20)
+
+cat("\n--- sum_vect ---\n")
+check("Q8 example: (3,2,1,1,1) + (4,2,2,1,0,1)", sum_vect(c(3, 2, 1, 1, 1), c(4, 2, 2, 1, 0, 1)), c(7, 4, 3, 2, 1, 1))
+check("order of inputs doesn't matter", sum_vect(c(4, 2, 2, 1, 0, 1), c(3, 2, 1, 1, 1)), c(7, 4, 3, 2, 1, 1))
+check("equal lengths add normally", sum_vect(c(1, 2), c(3, 4)), c(4, 6))
+check("empty + vector gives the vector", sum_vect(numeric(0), c(5, 1)), c(5, 1))
+check("padding with zeros: (2) + (0,0,0)", sum_vect(2, numeric(3)), c(2, 0, 0))
+
 
 cat(sprintf("\n%d passed, %d failed\n", n_pass, n_fail))
