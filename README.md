@@ -264,3 +264,50 @@ Checks are in `code/test_part2.R` (each prints PASS/FAIL, expected and got). 30 
 - make the Part 1 scripts find the project root.
 
 I asked it not to write the Part 2 model code for me. Useful prompts: "explain neutral generation to me a bit more"; "where are we defining generations?".
+
+### 2026-11-30 17:10 – Part 2 panels a and b, and designing the burn-in
+
+**What I did since the last entry.**
+- **Finished `neutral_time_series`.** I fixed the three mistakes from 29/11 (`numeric(generations + 1)`, `seq_len(generations)`, `richness[g + 1]`).
+- **Panel a:** `plot_panel_a` draws both richness curves with a title, plus a subtitle built from the real J and ν (so it updates if the parameters change). The script now saves `results/part2_neutral_model.pdf`.
+- **Panel b functions:**
+    - `sum_vect` adds octave vectors of different lengths;
+    - `equilibrium_octaves`: burn-in, then repeat (gap generations, take an octave "photo", add it to the pile), then average;
+    - `plot_panel_b` draws the paired bars.
+- **Tests:** `code/test_part2.R` now has 40 checks, all passing.
+- **Check against theory:** with the defaults, both starts settle around 26 species. The average equilibrium octaves sum to 25.85 species, against 25.9 predicted from coalescence theory.
+
+**Burn-in: how my thinking developed.**
+1. **Experiment.** I ran both starting communities for 500 generations at several J and ν and recorded when the richness curves met and settled:
+
+| J | ν | Settled by eye (generations) |
+|---|---|---|
+| 100 | 0.1 | ~30 |
+| 200 | 0.1 | ~35 |
+| 400 | 0.1 | ~50 |
+| 100 | 0.05 | ~50 |
+| 100 | 0.02 | ~100 |
+
+   ν had a much stronger effect than J, which isn't what "time to equilibrium ∝ J" (Lecture 7) suggests. My first rule was 4/ν + J/8 generations (about a 2× margin).
+2. **Coalescence.** I wanted a more rigorous method. The start is *completely* forgotten once every lineage of today's individuals has ended in a speciation. With N lines left, the chance something happens to them in a step is p_N = (N/J)[ν + (1 − ν)(N − 1)/(J − 1)]. A run is J waits with mean 1/p_N steps each. The last line alone waits on average 2/ν generations, **independent of J**, which explains my experiment. Mean forgetting time for the defaults: 62 generations.
+3. **Validation.** Forward simulations (counting until no starting species is left) and coalescence agreed: medians 59.5 vs 58.3 (J = 100, ν = 0.1), 94.0 vs 93.1 (ν = 0.05), 85.0 vs 82.8 (J = 400). The forward check took 2.5 minutes; the coalescence took under a second.
+4. **Final design (to implement on 01/12).** Instead of a percentile, I'll measure the **exact** burn-in in the run itself: starting species have labels 1 … J and new species have labels above J, so the start is forgotten at the first generation where `all(community > J)`. B = the later of the two runs (seed 2026: 51 and 44, so B = 51). Panel b's photos start at B, even if that's inside panel a. The coalescence mean (5,000 runs, or 3 s at most) is drawn as a reference line. Coalescence can't give *this* run's burn-in, because it generates its own random history.
+
+**Timing and budget.** One step takes about 19 µs on my laptop; the script currently takes about 1.3 s. I chose a **50 s total budget**, with panel b's photos taken until the time runs out. I discussed with the professor that it's acceptable for the number of photos (and so the figure) to vary slightly between runs. Error messages will be shown for ν = 0 (the start is never forgotten) and for runs that haven't forgotten their start before the time runs out. Messages will report the numbers used on every run.
+
+**Problems.**
+- I mixed up the snapshot gap with the octave bins, and the role of `seq_len()` (where values like `burn_in = 0` come from). Following the chain *parameter block → function call → function slot* fixed it.
+- The `next_level` typo in `equilibrium_octaves`: R gives no error, but the counter silently becomes `NULL`.
+- I put the loops one after another instead of one inside another. Following the curly brackets and indentation fixed it.
+- The subtitle was typed in by hand ("J = 100, nu = 0.1"), so it would have been wrong for other parameters.
+
+**Change to the plan.** Part 2 is behind the original plan (figure planned for 25/11). Next, on 01/12: implement the final burn-in design, the time budget and the messages; produce the two-panel figure; test the edge cases. The coalescence stretch goal is pending a question to the professor.
+
+**AI use.** I designed the changes described above: the burn-in experiment and the choice to base the burn-in on coalescence and then on the exact forgetting time of the run; the 50 s time-based budget; photos starting straight after the burn-in; the error messages and reported numbers; and the reference line. Claude Code:
+- explained the concepts (line-by-line traces with real numbers; the coalescence equations and the figures in `notes/images/coal_burnin.png`);
+- ran the timing and validation analyses;
+- gave me templates for the panel b functions, which I typed in and corrected;
+- wrote the run section that saves the PDF, the subtitle fix and the new tests;
+- proposed implementation details, which I approved.
+
+Useful prompts: "give me the equations and fit numbers and scenarios into them"; "why 53? Take me through the burn-in first"; "can't we just calculate it for one run?".

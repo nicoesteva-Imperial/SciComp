@@ -377,7 +377,180 @@ Answering these **is** the work. Record the answers and reasons in the diary.
     - Entry 1 is J (max start) or 1 (min start).
     - T = 0 gives just the one starting value.
 
-### Q6. Length of the burn-in: in progress
+### Q6. Length of the burn-in: decided (30/11)
+- **First decision: burn-in = 4/ν + J/8 generations** (rounded up). *Replaced later on 30/11: see FINAL LOGIC below.* For the defaults that's 53 generations, which panel a's 200 generations already cover (Q9).
+- **What the course says:** only that the time to equilibrium is **∝ J** (Lecture 7, slide 12). It gives no constant and doesn't mention ν. The brief just says to use a burn-in followed by a data-collection period.
+- **Experiment** (both starts run for 500 generations, seeds 1–5; "settled" judged by eye from the plots):
+
+| J | ν | First meeting, seeds 1–5 | Median | Settled by eye | 4/ν + J/8 | Margin |
+|---|---|---|---|---|---|---|
+| 100 | 0.1 | 15, 15, 34, 22, 18 | 18 | ~30 | 53 | 1.8× |
+| 200 | 0.1 | 26, 15, 29, 24, 21 | 24 | ~35 | 65 | 1.9× |
+| 400 | 0.1 | 36, 30, 46, 37, 28 | 36 | ~50 | 90 | 1.8× |
+| 100 | 0.05 | 28, 32, 21, 18, 29 | 28 | ~50 | 93 | 1.9× |
+| 100 | 0.02 | 32, 32, 49, 25, 76 | 32 | ~100 | 213 | 2.1× |
+
+- **Findings:**
+    - **ν has a strong effect**, roughly ∝ 1/ν: 5× rarer speciation gave about 3× longer settling.
+    - **J has a weaker effect than "∝ J" over this range** (4× J gave about 1.7× longer). The lecture's ∝ J is what happens when drift alone does the forgetting, which dominates for big J or small ν, so the J term is kept for safety.
+    - "First meeting" is too early and too noisy to use directly. Design around "settled by eye".
+- **Why about a 2× margin:** a too-short burn-in **biases** panel b (the starting community is still remembered), while a too-long one only costs time. The settling times are also rough (one seed, judged by eye). The rejected alternative 5/ν + J/4 gave an uneven 2.5–3× margin.
+- **Runtime:** irrelevant for the defaults (about 0.6 s in total). It only matters at extremes (J ≳ 3000 or ν ≲ 0.0001; see Q10).
+
+#### FINAL LOGIC (decided 30/11, to implement on 01/12)
+This replaces the percentile-based burn-in described further down (kept as a record of how the idea developed).
+
+**Exact burn-in, measured in the run itself (one seed = one analysis):**
+- Starting species have labels 1 … J (max start: 1 … J; min start: all 1). Every new species gets a label above J, because the counter starts at J + 1.
+- So a run has **completely forgotten its start at the first generation where every label is above J**: `all(community > J)`, checked once per generation.
+- This is the same criterion the coalescence measures (every lineage has ended in a speciation since the start). Forward and backward agreed: 59.5 vs 58.3 generations median, J = 100, ν = 0.1.
+- **The burn-in B = the later of the two runs' forgetting generations.** Seed 2026: max start forgot at 51, min start at 44, so B = 51. (Seed 1: 99 and 63 → 99; seed 2: 48 and 73 → 73.)
+- **Why the coalescence can't give one run's burn-in:** it rolls its own dice and invents a new possible history, so it describes *a* run, not *this* run. Many coalescence runs give the average over possible runs.
+
+**Coalescence reference line:**
+- The mean forgetting time over 5,000 coalescence runs, or as many as fit in **3 s**, whichever comes first. Defaults: **62 generations** (repeating the 5,000 runs gave 61.8 to 62.9).
+- Mean rather than 99%: it's what the line represents ("a typical run"), and it's estimated more precisely (the 99% value wandered from 133 to 143).
+
+**Order of the run:**
+1. Check the inputs. ν = 0 → error (the start is never forgotten). Also J < 2, ν outside (0, 1], T < 0, gap < 1.
+2. Coalescence reference: up to 5,000 runs or 3 s → mean. Message.
+3. Run both communities forward from generation 0: richness every generation (panel a) plus the label check every generation. Save each community's state at generation B (the later forgetting time). Continue panel a to T. If a run hasn't forgotten by T, keep running it until it has.
+4. If a run still hasn't forgotten when the time budget runs out → error message ("parameters too extreme for the time limit").
+5. Panel b: from the saved states at B, take photos every `gap` generations until the time runs out. Half the remaining time for each run, keeping about 1 s for drawing. Message with the number of photos.
+6. Figure: a two-panel PDF (11 × 4.8 inches). Panel a: richness lines, a **dashed line at B** (this run's exact burn-in) and a **dotted line at the coalescence mean**. Panel b: bars with a subtitle giving the number of snapshots. Bold "a" and "b" labels.
+7. Final message: total time and where the PDF was saved.
+
+**Budget and messages:** 50 s in total. Photos are time-based (the number varies a little between runs; OK'd by the professor). Messages every run: parameters, coalescence mean (and number of runs), B for each run and the later one, where the photos start (inside or after panel a), number of photos per run, total time.
+
+**Tests:** the test file sets `run_part2 <- FALSE` so sourcing the script for testing doesn't run the 50 s simulation. New checks for the label-based forgetting check, the coalescence function, the time-based photos and the ν = 0 error.
+
+**Wording for the caption/paragraph:** "Snapshots for panel b begin at generation B, when no species from either starting community remained (dashed line). The coalescence-expected forgetting time, averaged over 5,000 simulations, is 62 generations (dotted line)."
+
+#### Update (30/11): burn-in from coalescence instead of a fixed rule. (Later replaced the same day: see FINAL LOGIC above)
+- **Decision:** the burn-in comes from a new function `coalescence_time(J, nu)`, run **3,000 times**; burn-in = its 99th percentile, minus the T generations panel a already ran (never below 0). This replaces the 4/ν + J/8 rule.
+- **How panel a, the burn-in and panel b fit together:** it's one continuous run per starting community.
+    - Panel a = generations 0 → T (richness recorded every generation).
+    - The burn-in is a **requirement**, not an extra stretch: no photos before generation B (the 99% forgetting time).
+    - Panel b's photos start at the **later** of B and T. With the defaults, B ≈ 140 < T = 200, so photos start straight after panel a, from the same community and counter.
+    - Panel b's length = n_snapshots × gap (100 × 5 = 500 generations at the moment; set by the step budget later).
+    - Photos could in principle start at B even inside panel a (157 → 200). That would gain only about 8 photos, so it's not worth splitting the code.
+- **99% is not an absolute maximum.** There isn't one: 20,000 runs gave 95% = 107, 99% = 140, 99.9% = 187, longest = 275 generations. "Completely forgotten" (no starting species left) is also much stricter than "richness at equilibrium" (about 30 generations).
+- **How `coalescence_time(J, nu)` works (decided 30/11):**
+    - Every event removes exactly one line, so one run = exactly **J waits**, one for each N = J … 1.
+    - For each N: p_N = (N/J)[ν + (1 − ν)(N − 1)/(J − 1)], and the wait = the number of steps until something happens (random, mean 1/p_N).
+    - Forgetting time = (sum of the J waits) ÷ (J/2) generations.
+    - There's no need to track *which* lines merge, because only the waits matter for the time, so it's fast. Checked against the line-by-line version: 99% = 138 vs 140 generations.
+    - **B = the 99th percentile of 1,000 runs.** Inputs are only J and ν, calculated fresh on each run, so it works for any values.
+
+| J | ν | B (99%) | Time for 1,000 runs |
+|---|---|---|---|
+| 100 | 0.1 | 134 | 0.04 s |
+| 1,000 | 0.1 | 187 | 0.2 s |
+| 10,000 | 0.1 | 230 | 1.8 s |
+| 100 | 0.5 | 33 | instant |
+| 100 | 0.01 | 1,198 | instant |
+| 100 | 0.001 | 9,402 | instant |
+
+    - **Edge cases to handle in code:**
+        - ν = 0 means the start is never forgotten: stop with a message.
+        - A very small ν (e.g. 0.0001, B ≈ 90,000 generations) makes the burn-in alone exceed the 45 s budget: stop with a message.
+        - J < 2 is already stopped by `neutral_generation`.
+- **Plan confirmed (30/11):**
+    1. The script calculates B from J and ν with `coalescence_time`.
+    2. It runs panel a.
+    3. Panel b's photos start at generation B.
+    - Error messages for ν = 0 (never forgets) and for a burn-in too long for the budget.
+- **Why a percentile if B is "the same every time":**
+    - The *calculated* B is fixed: same seed, same 1,000 coalescence runs, same 99th percentile (134 for the defaults).
+    - But the *actual* forward run's forgetting time is random (anywhere from about 20 to 275 generations), and can't be known in advance.
+    - B is chosen so it covers 99% of possible runs: B = median (57) would leave a 50% chance the start isn't yet forgotten; 95% (107) leaves 5%; 99% (134) leaves 1%.
+    - Analogy: a bus journey varies daily (usually 20 min, rarely 50). To be on time 99 days in 100 you plan for 45 min: one fixed number chosen from the variation.
+    - It's a **percentile**, not a confidence interval. Write-up wording: *"the burn-in was set to the 99th percentile of 1,000 simulated coalescence times."*
+- **3,000 coalescence runs (decided 30/11):** across 30 different seeds, B ranged from 130 to 157 with 1,000 runs, and from 133 to 147 with 3,000 runs. The true value (100,000 runs) is 140. Cost: 0.12 s for the defaults, about 5 s for J = 10,000.
+- **Why the calculated B is the same every run:** `set.seed()` makes the 3,000 coalescence runs identical each time, so their 99th percentile is too (e.g. seed 2026 → B = 137, every time). A different seed gives a slightly different B (seeds 1, 2, 3 → 140, 139, 134). (The "134" quoted earlier was just one example run.)
+- **Final approach: time-based (30/11).**
+    - **Burn-in:** run `coalescence_time` as many times as fit in **5 seconds** (about 125,000 runs for the defaults; about 2,700 for J = 10,000), then B = the 99th percentile. Proposed minimum: 1,000 runs, otherwise an error message.
+    - **Photos:** keep taking photos until the 45 s budget is used. Proposed: the 45 s is the total, including the burn-in calculation and panel a, leaving 15 s spare.
+    - **Consequence:** with time-based stopping, B and the number of photos vary slightly between runs even with the same seed (a different number of runs fits each time), so the figure is very close but not identical run to run. The professor said this is acceptable.
+- **Why B is always close to 140 (for J = 100, ν = 0.1):** 140 is a property of the model's rules, like the average of a die being 3.5. Each coalescence run is one "roll"; more runs give a 99th percentile closer to the true value. Different J or ν have a different true value (J = 1,000: 187; ν = 0.01: about 1,200).
+- **Seeds vs presets:** the parameters (J, ν, T) set the *rules*. The seed sets *which* random numbers R produces: R reads "random" numbers from a fixed list, and `set.seed()` chooses where to start. Same seed → same rolls; different seed → different rolls, but the same rules, so B still lands near 140.
+- **Why 1,000 coalescence runs, not 200:** the 99% value depends on the rare long runs, so it's noisy. Estimated from 200 runs it ranged from 117 to 170 across 30 repeats (the earlier "157" was one of these). From 1,000 runs it ranged from 127 to 152. The precise value is 140. 1,000 runs cost about 0.35 s.
+![One coalescence run, and the spread of forgetting times over 3000 runs](images/coal_burnin.png)
+
+- **Idea:** the start is *completely* forgotten once **every** lineage of today's individuals, traced back, has ended in a speciation. After that, no species alive today was present at the start. A coalescence run that keeps track of time (counting the steps skipped between events) gives this **forgetting time** directly.
+- **Burn-in = the 95th percentile of the forgetting time over many coalescence runs** (95% of runs have fully forgotten the start by then).
+- **Checked against the forward model.** With the max start, labels 1 … J are the starting species, so "no label ≤ J left" is the forward forgetting time. The two methods agree:
+
+| J | ν | Forward median | Coalescence median | Forward 95% | Coalescence 95% |
+|---|---|---|---|---|---|
+| 100 | 0.1 | 59.5 | 58.3 | 110.1 | 108.9 |
+| 100 | 0.05 | 94.0 | 93.1 | 194.0 | 191.1 |
+| 400 | 0.1 | 85.0 | 82.8 | 133.1 | 134.6 |
+
+  (300 forward runs took 2.5 minutes; 2000 coalescence runs took under a second.)
+- **Why it's better than 4/ν + J/8:**
+    - The fixed rule is about the coalescence *median*, so it fully forgets the start only about half the time.
+    - The eyeball "settled" times were too early: the richness curves meet before the last lineages (the commonest species) have been replaced.
+    - It adapts to any J and ν automatically, with no constants chosen by hand.
+- **For the defaults:** the burn-in is about 106 generations, less than panel a's 200, so it still costs nothing extra.
+
+#### The maths of the forgetting time (30/11)
+**Set-up.** J individuals today. **N** = the number of lines still being traced back (it starts at J). ν = speciation rate. One backwards step = one forward step (one death + one birth), viewed in reverse.
+
+**Equation 1: what can happen in one step.** The step's newborn is one of the J individuals, each equally likely.
+
+| Event | Probability per step | Why |
+|---|---|---|
+| the newborn is on one of our lines | N / J | N of the J individuals are ours |
+| … and is a new species → **line ends** | **(N/J) × ν** | speciation chance ν |
+| … and its parent is another of our lines → **merge** | **(N/J) × (1 − ν) × (N − 1)/(J − 1)** | not a speciation, and the parent is one of the other N − 1 lines out of the J − 1 possible parents |
+| anything else → **nothing changes** | the rest | |
+
+So the chance that something happens to our lines in a step is
+
+  **p_N = (N/J) × [ ν + (1 − ν)(N − 1)/(J − 1) ]**
+
+**Equation 2: the wait for the next event.** If something happens with probability p per step, the number of steps you wait is random (a *geometric* distribution, like flipping a coin until heads) with **mean 1/p steps**. Dividing by J/2 converts steps to generations.
+
+**Equation 3: total forgetting time.** Each event (an end *or* a merge) removes exactly one line, so there are always exactly J events: N = J, J − 1, …, 1. The forgetting time is the sum of the J waits:
+
+  **T = W_J + W_(J−1) + … + W_1**,  with mean **E[T] = (2/J) × Σ (1/p_N) generations** (sum over N = 1 … J)
+
+**Numbers for the defaults (J = 100, ν = 0.1):**
+
+| Lines left N | P(end) | P(merge) | P(something), p_N | Mean wait | Of the events, share that are ends |
+|---|---|---|---|---|---|
+| 100 | 0.100 | 0.900 | 1.000 | 1 step = 0.02 gens | 10% |
+| 50 | 0.050 | 0.223 | 0.273 | 3.7 steps = 0.07 gens | 18% |
+| 10 | 0.010 | 0.008 | 0.018 | 55 steps = 1.1 gens | 55% |
+| 5 | 0.005 | 0.002 | 0.007 | 147 steps = 2.9 gens | 73% |
+| 2 | 0.002 | 0.0002 | 0.0022 | 458 steps = 9.2 gens | 92% |
+| **1** | **0.001** | 0 | **0.001** | **1000 steps = 20 gens** | 100% |
+
+- **With many lines, events come almost every step** and are mostly merges.
+- **With few lines, you wait a long time,** and events are mostly endings.
+- **The last line alone waits on average 20 generations,** a third of the total.
+
+**Equation 4: the last line.** With N = 1: p₁ = (1/J) × ν, so the mean wait is J/ν steps = (J/ν)/(J/2) = **2/ν generations**. **J cancels out.** This explains the experiment: ν matters a lot and J very little, because the slowest part of forgetting (the last line) doesn't depend on J at all.
+
+**Scenarios (mean and spread of T, from the equations):**
+
+| J | ν | Mean T (gens) | SD | Last line alone (2/ν) | 2nd-last line | All other lines |
+|---|---|---|---|---|---|---|
+| 100 | 0.1 | 62 | 24 | 20 | 9 | 33 |
+| 200 | 0.1 | 74 | 24 | 20 | 10 | 45 |
+| 400 | 0.1 | 87 | 25 | 20 | 10 | 57 |
+| 1000 | 0.1 | 105 | 25 | 20 | 10 | 75 |
+| 100 | 0.05 | 103 | 46 | 40 | 17 | 47 |
+| 100 | 0.02 | 199 | 108 | 100 | 33 | 65 |
+| 100 | 0.001 | 2185 | 2002 | 2000 | 90 | 94 |
+
+- 10× the J (100 → 1000) only adds about 40 generations, because only the "all other lines" part grows.
+- Halving ν doubles the last-line wait, and the spread too.
+
+**Why a percentile, not "every time":** T is a sum of random waits, so it has no maximum. Like waiting for heads, there's always a tiny chance it takes longer. The burn-in therefore uses a stated level of confidence (95% or 99%). The distribution is skewed: a long tail to the right from the slow last lines. That's why the mean (62) is above the median (57). The variance is Σ (1 − p_N)/p_N² (in steps²).
+
+#### Earlier reasoning
 - **Idea considered: burn-in = θ generations. Rejected.**
     - θ = ν(J − 1)/(1 − ν) describes **how much diversity** the community holds. It is not a length of time.
     - It does grow with J, which is the right direction.
@@ -479,6 +652,36 @@ Answering these **is** the work. Record the answers and reasons in the diary.
     - Fix: choose a fixed **step budget** (the maximum total number of steps), worked out once from timing on the laptop with a safety margin. The cut-back decision then depends only on J, ν and T, so it's identical on every computer.
     - Check that the **defaults** never trigger a cut-back.
     - Measured time can still be printed as information. It just shouldn't change what gets simulated.
+- **Timings measured on the laptop (30/11, defaults):**
+
+| Part | Time |
+|---|---|
+| Panel a (2 runs × 200 generations = 20,000 steps) | 0.32 s |
+| Coalescence burn-in (200 runs) | 0.07 s (99% value = 157 generations < 200, so no extra burn-in) |
+| Panel b (2 × 100 snapshots × 5 generations = 50,000 steps) | 0.93 s |
+| Whole script so far | about 1.3 s |
+
+  - **One step ≈ 19 µs.** One snapshot pair (both starts, gap 5, J = 100) ≈ 0.0093 s.
+- **Plan: choose the number of snapshots from a fixed step budget.**
+    - Budget ≈ 30 s on the laptop ÷ 19 µs ≈ **1.6 million steps**, leaving headroom for a slower marking computer.
+    - n_snapshots = (budget − panel a steps − extra burn-in steps) ÷ (2 × gap × ceiling(J/2)). It depends only on J, ν and T, so it's the same on every computer.
+    - Defaults: about 3,000 snapshots. Bigger J automatically gets fewer.
+    - **Diminishing returns:** noise ∝ 1/√(snapshots): 100 → 1×, 1,000 → 0.32×, 3,000 → 0.18×. Still to decide: use the full budget, or cap at about 1,000 (~10 s).
+- **Discussed 30/11:**
+    - **The burn-in and the time budget are separate.** The burn-in (when photos can start) comes from coalescence and doesn't depend on computer speed. The budget only sets *how many* photos.
+    - **"Stop when 50 s have passed" was rejected.** A slower marking computer would collect fewer photos and draw a different panel b (breaking "reproduce exactly"). 50 s on the laptop also becomes over 60 s on a computer 25% slower.
+    - **Same idea, done reproducibly:** convert a target time into a fixed **number of steps** using the laptop's measured speed (19 µs per step). 30 s ≈ 1.6 million steps ≈ 3,100 photos; 40 s ≈ 2.1 million ≈ 4,200 photos; 50 s ≈ 2.6 million ≈ 5,200 photos (risky).
+    - **Photos between the burn-in and T (inside panel a) are valid,** but with the defaults they'd add only about 12 photos (140 → 200 at gap 5), about 0.4% of ~3,000. To decide: keep it simple (photos start at the later of B and T) or cut into panel a.
+- **Decisions (30/11, after discussing with the professor):**
+    - **Budget = 45 s.** The professor said run-to-run or computer-to-computer differences in the number of photos are acceptable. Trade-offs noted: a clock-based stop gives a slightly different number of photos even between two runs on the same laptop, and 45 s leaves about 30% headroom for a slower marking computer. A step budget calibrated to 45 s would avoid the run-to-run wobble.
+    - **What "a step budget calibrated to 45 s" means:** measure once how fast the laptop is (≈ 19 µs per step ≈ 52,000 steps/s); 45 s × 52,000 ≈ **2,350,000 steps** goes in the parameter block. The script shares them out: defaults → panel a 20,000 steps, extra burn-in 0, leaving 2,330,000 ÷ 500 steps per photo pair = **4,660 photos**. Unlike stopping on the clock, this gives exactly the same photos (and PDF) every run, though it takes longer than 45 s on a slower computer. To decide: clock or step budget.
+    - **Photos start immediately after the burn-in B,** even if that's inside panel a. Implementation: split each run at generation min(B, T).
+        - If **B < T** (defaults: B ≈ 134, T = 200): run 0 → B and save that state; continue B → T for panel a (join the two parts); panel b **also** continues from the saved state at B. Two futures from the same point, both statistically valid.
+        - If **B ≥ T**: run panel a 0 → T, then B − T extra burn-in generations, then the photos.
+- **Three separate "how many" numbers:**
+    - panel a runs: 1 per start, because it shows one trajectory (Q13);
+    - coalescence runs for the burn-in: 200 (could be 1,000 for 0.35 s);
+    - panel b snapshots: set by the budget above.
 
 ### Q11. Where to set the seed: decided
 - **Decision:** call `set.seed()` **once**, near the top of the script (after the parameter block), before anything random happens. **No function calls `set.seed()` itself.**
