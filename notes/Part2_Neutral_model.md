@@ -415,6 +415,13 @@ Answering these **is** the work. Record the answers and reasons in the diary.
     - Panel b's subtitle gives the snapshot counts and the last generation for each run: B + snapshots × gap, e.g. "max start: 3,795 (to gen. 19,075)".
     - Both are taken from the actual run, so they show the real numbers every time.
     - Panel b's axes now read "Individuals per species (abundance class)" and "Mean number of species in class".
+- **Error bars on panel b (01/12): ± 1 standard deviation across snapshots.**
+    - `equilibrium_octaves` also keeps a running total of the **squared** photos, and calculates SD = √((Σx² − n·mean²)/(n − 1)) per octave. Tested: it gives exactly the same values as R's `sd()` on the same 30 snapshots. One snapshot gives SD = 0.
+    - **SD, not standard error:** the snapshots come from one continuous run, 5 generations apart, so neighbouring snapshots are related (autocorrelation). A standard error would assume independent samples and make the means look too precise. The SD just describes how much each class fluctuates at equilibrium.
+    - The bars are cut off at 0, since there can't be a negative number of species.
+    - **Defaults:** octave 1 ≈ 10 ± 3 species, so at any moment there are typically about 7–13 singleton species. The classes fluctuate a lot even though the averages for the two starts are almost identical. This shows the "fluctuations around dynamic equilibrium" (brief), and why panel b must be an average.
+    - Caption wording: "Error bars show ± 1 SD across snapshots."
+    - Tests: 72 passing.
 - **How the 5,000 coalescence runs work:**
     - Each run is J random waits, one per N, added up. No lines need tracking, because every event removes exactly one line, so a run always has exactly J events.
     - Each run's total is stored, and the mean of all of them is the reference line.

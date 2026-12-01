@@ -183,6 +183,29 @@ check("reports how many snapshots it took (more than 1)", eq$n_snapshots > 1, TR
 check("average octaves add up to the average richness (positive)", sum(eq$octaves) > 0, TRUE)
 eq <- equilibrium_octaves(start_comm$community, 0.1, start_comm$next_label, 3, 5, Sys.time() - 1)
 check("deadline already passed: exactly 1 snapshot", eq$n_snapshots, 1)
+check("one snapshot: SD is 0 for every class", all(eq$sd == 0), TRUE)
+
+cat("\n--- standard deviation across snapshots ---\n")
+eq <- equilibrium_octaves(start_comm$community, 0.1, start_comm$next_label, 0, 5, Sys.time() + 0.3)
+check("one SD per octave class", length(eq$sd), length(eq$octaves))
+check("SDs are never negative", all(eq$sd >= 0), TRUE)
+check("classes do fluctuate between snapshots (some SD > 0)", any(eq$sd > 0), TRUE)
+# A community that never changes (nu = 0, one species: every snapshot is identical) has SD 0
+eq <- equilibrium_octaves(rep(1, 20), 0, 2, 0, 1, Sys.time() + 0.1)
+check("identical snapshots (one species, nu = 0) give SD = 0", all(eq$sd == 0), TRUE)
+# The running-total formula matches R's own sd() on the same snapshots
+set.seed(4)
+comm <- start_comm$community; nl <- start_comm$next_label; photos <- list()
+for (s in 1:30) {
+  for (g in 1:5) { r <- neutral_generation(comm, 0.1, nl); comm <- r$community; nl <- r$next_label }
+  photos[[s]] <- octaves(species_abundance(comm))
+}
+len <- max(lengths(photos))
+mat <- t(sapply(photos, function(o) c(o, rep(0, len - length(o)))))   # one row per snapshot
+total    <- Reduce(sum_vect, photos)                                  # as in equilibrium_octaves
+total_sq <- Reduce(sum_vect, lapply(photos, function(o) o^2))
+sd_formula <- sqrt(pmax(0, (total_sq - 30 * (total / 30)^2) / 29))
+check("running-total SD formula equals R's sd() (30 snapshots)", sd_formula, apply(mat, 2, sd))
 
 
 cat(sprintf("\n%d passed, %d failed\n", n_pass, n_fail))

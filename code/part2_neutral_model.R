@@ -339,7 +339,9 @@ sum_vect <- function(x, y) {
 #         burn_in  - generations to run before the first snapshot
 #         gap      - generations between snapshots
 #         deadline - keep taking snapshots until this time (from Sys.time())
-# Output: a list with the average octave vector and the number of snapshots
+# Output: a list with the average octave vector, its standard deviation across
+#         snapshots (how much each class fluctuates at equilibrium), and the
+#         number of snapshots
 equilibrium_octaves <- function(community, nu, next_label, burn_in, gap, deadline) {
   for (g in seq_len(burn_in)) {
     result <- neutral_generation(community, nu, next_label)
@@ -348,6 +350,7 @@ equilibrium_octaves <- function(community, nu, next_label, burn_in, gap, deadlin
   }
 
   total <- numeric(0)
+  total_sq <- numeric(0)                       # running total of squared photos, for the SD
   n_snapshots <- 0
   while (n_snapshots == 0 || Sys.time() < deadline) {
     for (g in seq_len(gap)) {
@@ -357,10 +360,19 @@ equilibrium_octaves <- function(community, nu, next_label, burn_in, gap, deadlin
     }
     photo <- octaves(species_abundance(community))
     total <- sum_vect(total, photo)
+    total_sq <- sum_vect(total_sq, photo^2)
     n_snapshots <- n_snapshots + 1
   }
 
-  return(list(octaves = total / n_snapshots, n_snapshots = n_snapshots))
+  mean_octaves <- total / n_snapshots
+  # standard deviation across snapshots: sqrt((sum of squares - n * mean^2) / (n - 1));
+  # pmax(0, ...) guards against tiny negative values from rounding; one snapshot gives 0
+  if (n_snapshots > 1) {
+    sd_octaves <- sqrt(pmax(0, (total_sq - n_snapshots * mean_octaves^2) / (n_snapshots - 1)))
+  } else {
+    sd_octaves <- numeric(length(mean_octaves))
+  }
+  return(list(octaves = mean_octaves, sd = sd_octaves, n_snapshots = n_snapshots))
 }
 
 # Panel b: bar plot of the average octaves from both starting communities.
@@ -368,23 +380,30 @@ equilibrium_octaves <- function(community, nu, next_label, burn_in, gap, deadlin
 #         n_max, n_min             - number of snapshots behind each average
 #         gap                      - generations between snapshots
 #         burn_in                  - generation of the first snapshot's starting point (B)
+#         sd_max, sd_min           - standard deviations across snapshots (error bars)
 # Output: draws the plot (nothing is returned)
-plot_panel_b <- function(octaves_max, octaves_min, n_max, n_min, gap, burn_in) {
-  # 1. same length (pad the shorter one with zeros)
+plot_panel_b <- function(octaves_max, octaves_min, n_max, n_min, gap, burn_in, sd_max, sd_min) {
+  # 1. same length (pad the shorter ones with zeros)
   n <- max(length(octaves_max), length(octaves_min))
   octaves_max <- sum_vect(octaves_max, numeric(n))
   octaves_min <- sum_vect(octaves_min, numeric(n))
+  sd_max <- sum_vect(sd_max, numeric(n))
+  sd_min <- sum_vect(sd_min, numeric(n))
+  means <- rbind(octaves_max, octaves_min)             # row 1 = red bars, row 2 = blue bars
+  sds   <- rbind(sd_max, sd_min)
 
   # 2. bar labels: "1", "2-3", "4-7", ...
   lower  <- 2^(0:(n - 1))                              # 1, 2, 4, 8, ...
   upper  <- 2^(1:n) - 1                                # 1, 3, 7, 15, ...
   labels <- ifelse(lower == upper, lower, paste0(lower, "-", upper))
 
-  # 3. the bars
-  barplot(rbind(octaves_max, octaves_min), beside = TRUE, col = c("red", "blue"),
-          names.arg = labels, las = 2,
-          ylim = c(0, 1.15 * max(octaves_max, octaves_min)),   # headroom above the tallest bar
-          ylab = "Mean number of species in class")
+  # 3. the bars, with +/- 1 SD error bars (cut off at 0: species can't be negative)
+  x <- barplot(means, beside = TRUE, col = c("red", "blue"),
+               names.arg = labels, las = 2,
+               ylim = c(0, 1.15 * max(means + sds)),   # headroom above the tallest error bar
+               ylab = "Mean number of species in class")
+  # barplot returns the x position of every bar, in the same layout as `means`
+  arrows(x, pmax(0, means - sds), x, means + sds, angle = 90, code = 3, length = 0.03, lwd = 0.8)
   title(xlab = "Individuals per species (abundance class)", line = 3.6)   # below the sideways labels
 
   # 4. title, subtitle, panel label and legend
@@ -397,8 +416,9 @@ plot_panel_b <- function(octaves_max, octaves_min, n_max, n_min, gap, burn_in) {
                 big(n_max), big(burn_in + n_max * gap), big(n_min), big(burn_in + n_min * gap)),
         side = 3, line = 0.3, cex = 0.8)
   mtext("b", side = 3, line = 2.4, adj = -0.12, font = 2, cex = 1.5)   # panel label
-  legend("topright", legend = c("Maximum initial richness", "Minimum initial richness"),
-         fill = c("red", "blue"), bty = "n", cex = 0.85)
+  legend("topright", legend = c("Maximum initial richness", "Minimum initial richness",
+                                "Error bars: ± 1 SD across snapshots"),
+         fill = c("red", "blue", NA), border = c("black", "black", NA), bty = "n", cex = 0.85)
 }
 
 
@@ -471,7 +491,8 @@ if (!exists("run_part2") || isTRUE(run_part2)) {
   pdf("results/part2_neutral_model.pdf", width = 11, height = 4.8)
   par(mfrow = c(1, 2), mar = c(5.5, 4.5, 4.5, 1))   # 1 row, 2 panels; room for titles and labels
   plot_panel_a(run_max$richness, run_min$richness, nu, B, coal$mean, coal$n_runs)
-  plot_panel_b(eq_max$octaves, eq_min$octaves, eq_max$n_snapshots, eq_min$n_snapshots, gap, B)
+  plot_panel_b(eq_max$octaves, eq_min$octaves, eq_max$n_snapshots, eq_min$n_snapshots, gap, B,
+               eq_max$sd, eq_min$sd)
   invisible(dev.off())   # close the PDF; invisible() stops it printing "null device 1"
   cat(sprintf("Finished in %.1f s. Saved results/part2_neutral_model.pdf\n", seconds_since(start_time)))
 }
