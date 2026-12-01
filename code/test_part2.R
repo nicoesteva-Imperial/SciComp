@@ -14,7 +14,9 @@ local({
   if (!dir.exists("code")) stop("Could not find the project root: setwd() to the SCSE folder and retry.")
 })
 
+run_part2 <- FALSE                     # load the functions only: skip the 50 s simulation
 source("code/part2_neutral_model.R")   # loads the functions
+rm(run_part2)                          # so sourcing the script afterwards runs it normally
 
 n_pass <- 0
 n_fail <- 0
@@ -116,6 +118,71 @@ check("order of inputs doesn't matter", sum_vect(c(4, 2, 2, 1, 0, 1), c(3, 2, 1,
 check("equal lengths add normally", sum_vect(c(1, 2), c(3, 4)), c(4, 6))
 check("empty + vector gives the vector", sum_vect(numeric(0), c(5, 1)), c(5, 1))
 check("padding with zeros: (2) + (0,0,0)", sum_vect(2, numeric(3)), c(2, 0, 0))
+
+# Returns TRUE if the code stops with an error.
+gives_error <- function(code) inherits(try(code, silent = TRUE), "try-error")
+
+cat("\n--- check_parameters ---\n")
+check("defaults are accepted", check_parameters(100, 200, 0.1, 5), TRUE)
+check("nu = 0 stops with an error (never forgets)", gives_error(check_parameters(100, 200, 0, 5)), TRUE)
+check("nu above 1 stops with an error", gives_error(check_parameters(100, 200, 1.5, 5)), TRUE)
+check("J = 1 stops with an error", gives_error(check_parameters(1, 200, 0.1, 5)), TRUE)
+check("T_gen = 0 is accepted", check_parameters(100, 0, 0.1, 5), TRUE)
+check("gap = 0 stops with an error", gives_error(check_parameters(100, 200, 0.1, 0)), TRUE)
+
+cat("\n--- exact burn-in (forgetting time) ---\n")
+set.seed(3)
+r <- neutral_time_series(init_community_max(10), 0.5, 100, 11)
+check("max start forgets within 100 generations (J = 10, nu = 0.5)", is.na(r$forget_gen), FALSE)
+check("saved state has only new labels (>= 11)", all(r$forget_state$community >= 11), TRUE)
+check("saved state has J individuals", length(r$forget_state$community), 10)
+check("first_new_label is the starting counter", r$first_new_label, 11)
+set.seed(3)                                           # same seed: the same run, stopped 1 generation early
+r_short <- neutral_time_series(init_community_max(10), 0.5, r$forget_gen - 1, 11)
+check("stopping just before forget_gen gives NA (same seed)", is.na(r_short$forget_gen), TRUE)
+r <- neutral_time_series(init_community_min(10), 0.5, 100, 11)
+check("min start also forgets (all labels become >= 11)", all(r$forget_state$community >= 11), TRUE)
+r <- neutral_time_series(init_community_max(10), 0.5, 0, 11)
+check("0 generations: not forgotten yet (NA)", is.na(r$forget_gen), TRUE)
+
+cat("\n--- run_until_forgotten ---\n")
+f <- run_until_forgotten(init_community_max(10), 0.5, 11, 11, 0, Sys.time() + 10, "test")
+check("returns a forgetting generation of at least 1", f$forget_gen >= 1, TRUE)
+check("its saved state has only new labels", all(f$forget_state$community >= 11), TRUE)
+check("deadline already passed with tiny nu: stops with an error",
+      gives_error(run_until_forgotten(init_community_max(10), 1e-9, 11, 11, 0, Sys.time() - 1, "test")), TRUE)
+check("panel a stops with an error if its deadline has passed",
+      gives_error(neutral_time_series(init_community_max(10), 0.1, 5, 11, Sys.time() - 1)), TRUE)
+
+cat("\n--- coalescence_time / coalescence_reference ---\n")
+set.seed(1)
+times <- replicate(5000, coalescence_time(100, 0.1))
+N <- 1:100
+p <- (N / 100) * (0.1 + 0.9 * (N - 1) / 99)
+expected <- sum(1 / p) / 50                                # equations 1-3: about 62.4 generations
+check("every forgetting time is positive", all(times > 0), TRUE)
+check(sprintf("mean of 5000 runs is within 2 of the formula (%.1f)", expected), abs(mean(times) - expected) < 2, TRUE)
+# With nu = 1 a line ends the first time its own individual is the newborn
+# (chance N/J per step), so the mean is 2 x (1 + 1/2 + ... + 1/J) generations.
+times1 <- replicate(20000, coalescence_time(10, 1))
+check(sprintf("nu = 1: mean matches 2 x (1 + 1/2 + ... + 1/10) = %.2f", 2 * sum(1 / (1:10))),
+      abs(mean(times1) - 2 * sum(1 / (1:10))) < 0.1, TRUE)
+cr <- coalescence_reference(100, 0.1, 50, 10)
+check("stops at max_runs (50)", cr$n_runs, 50)
+t0 <- Sys.time()
+cr <- coalescence_reference(5000, 0.1, 1e6, 0.2)
+check("stops at the time limit (0.2 s) before max_runs", cr$n_runs < 1e6 && seconds_since(t0) < 1, TRUE)
+
+cat("\n--- equilibrium_octaves (time-based) ---\n")
+set.seed(1)
+start_comm <- neutral_time_series(init_community_max(50), 0.1, 100, 51)
+t0 <- Sys.time()
+eq <- equilibrium_octaves(start_comm$community, 0.1, start_comm$next_label, 0, 5, Sys.time() + 0.3)
+check("takes snapshots until the deadline (0.3 s), not much longer", seconds_since(t0) < 0.6, TRUE)
+check("reports how many snapshots it took (more than 1)", eq$n_snapshots > 1, TRUE)
+check("average octaves add up to the average richness (positive)", sum(eq$octaves) > 0, TRUE)
+eq <- equilibrium_octaves(start_comm$community, 0.1, start_comm$next_label, 3, 5, Sys.time() - 1)
+check("deadline already passed: exactly 1 snapshot", eq$n_snapshots, 1)
 
 
 cat(sprintf("\n%d passed, %d failed\n", n_pass, n_fail))
