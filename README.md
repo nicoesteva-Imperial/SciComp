@@ -311,3 +311,48 @@ I asked it not to write the Part 2 model code for me. Useful prompts: "explain n
 - proposed implementation details, which I approved.
 
 Useful prompts: "give me the equations and fit numbers and scenarios into them"; "why 53? Take me through the burn-in first"; "can't we just calculate it for one run?".
+
+### 2026-12-01 11:55 – Part 2: exact burn-in, time budget and the two-panel figure
+
+**What I did.** I implemented the design from 30/11. `code/part2_neutral_model.R` now produces the full two-panel figure in about 49 s and reports the numbers it used:
+
+```
+Coalescence reference: mean forgetting time 62.2 generations (5000 runs, 0.48 s)
+Burn-in (exact, this run): max start forgot at generation 100, min start at 66 -> B = 100
+Panel b photos start at generation 100 (inside panel a, which runs to 200)
+Panel b: 3429 snapshots (max start) and 3027 (min start), every 5 generations
+Finished in 49.1 s. Saved results/part2_neutral_model.pdf
+```
+
+**How it works.**
+- **Exact burn-in:** while panel a runs, each run checks every generation whether all species labels are newer than the start (`all(community >= first_new_label)`). The first generation where that's true is the run's forgetting time, and the community at that moment is saved. B = the later of the two runs. A run that hasn't forgotten by T carries on (`run_until_forgotten`).
+- **Panel b:** both runs carry on from their saved states. The one that forgot earlier first catches up to B. Then each takes snapshots every 5 generations until its half of the remaining time is used.
+- **Reference line:** `coalescence_time` adds up J random waits (equations 1–3 in my notes); `coalescence_reference` averages up to 5,000 runs or 3 s.
+- **Figure:** panel a shows a dashed line at B (this run) and a dotted line at the coalescence mean. Panel b's subtitle gives the number of snapshots.
+
+**Checks.**
+- 66 tests pass in about 2 s. The test file sets `run_part2 <- FALSE`, so it loads the functions without running the 50 s simulation.
+- Edge cases:
+
+| Case | Result |
+|---|---|
+| T = 20 | B = 80, after panel a; photos start after it |
+| J = 1,000, ν = 0.01 | B = 653, coalescence mean 626 |
+| ν = 0 | error (the start is never forgotten) |
+| ν = 0.0001 | "too extreme for the time limit" error after the time ran out |
+| J = 2 | runs |
+| J = 1 | error |
+
+- Both sets of panel b bars are almost identical, so the starting community is forgotten.
+
+**Problems.**
+- With seed 2026, B came out as 100, not the 51 I measured on 30/11. The coalescence reference now runs before panel a and uses up random numbers first, so the forward runs follow a different history. Each seed is still one run; it just isn't the same run as on 30/11.
+- One of the new tests was wrong: I expected the coalescence time with ν = 1 to be exactly 2 generations. A line only ends when its own individual is the newborn (chance N/J per step), so the mean is 2 × (1 + 1/2 + … + 1/J). The test now checks that, which is an independent check of the formula.
+- Layout: the dashed line ran through the legend, the tallest bars hit the top of panel b, and the x-axis title overlapped the bar labels. All fixed.
+
+**Next.**
+- Send the coalescence question to the professor.
+- Write the 100-word caption and the 150 words of interpretation (including the dashed and dotted lines).
+- Then Part 3.
+
+**AI use.** I designed these changes on 30/11 (see that entry) and approved the implementation plan today. Claude Code wrote the code from the plan (new functions, changes to my existing functions, the run section and the new tests), ran the edge-case checks and fixed the figure layout. I checked the messages, the figure and the test results.

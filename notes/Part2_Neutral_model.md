@@ -398,6 +398,30 @@ Answering these **is** the work. Record the answers and reasons in the diary.
 - **Runtime:** irrelevant for the defaults (about 0.6 s in total). It only matters at extremes (J ≳ 3000 or ν ≲ 0.0001; see Q10).
 
 #### FINAL LOGIC (decided 30/11, to implement on 01/12)
+**IMPLEMENTED 01/12** in `code/part2_neutral_model.R` (66 tests passing in `code/test_part2.R`, about 2 s).
+- New functions: `check_parameters`, `seconds_since`, `run_until_forgotten`, `coalescence_time`, `coalescence_reference`.
+- Changed: `neutral_time_series` (label check + saved state + deadline), `equilibrium_octaves` (photos until a deadline; its burn-in loop does the catch-up to B), `plot_panel_a` (dashed and dotted lines, label "a"), `plot_panel_b` (subtitle, label "b", headroom, x-axis title moved).
+- **Defaults, seed 2026:** coalescence mean 62.2 generations (5,000 runs, 0.5 s); max start forgot at generation 100, min start at 66, so **B = 100** (inside panel a); about 3,000–3,800 snapshots per run (varies between runs); about 49 s in total.
+- **Why B = 100 and not the 51 quoted on 30/11:** the coalescence reference now runs *before* panel a and uses up random numbers, so with the same seed the forward runs follow a different history. Each seed is still exactly one run.
+- **Edge cases checked:**
+    - T = 20: B = 80, photos after panel a ✓
+    - J = 1,000, ν = 0.01: B = 653, coalescence mean 626 ✓
+    - ν = 0: error ✓
+    - ν = 0.0001: "still not forgotten … too extreme" error after the time ran out ✓
+    - J = 2: runs (B = 16) ✓
+    - J = 1: error ✓
+- **Figure labels added (01/12):**
+    - Panel a's legend gives the number of coalescence runs behind the mean ("62 gen., 5,000 runs").
+    - Panel b's subtitle gives the snapshot counts and the last generation for each run: B + snapshots × gap, e.g. "max start: 3,795 (to gen. 19,075)".
+    - Both are taken from the actual run, so they show the real numbers every time.
+    - Panel b's axes now read "Individuals per species (abundance class)" and "Mean number of species in class".
+- **How the 5,000 coalescence runs work:**
+    - Each run is J random waits, one per N, added up. No lines need tracking, because every event removes exactly one line, so a run always has exactly J events.
+    - Each run's total is stored, and the mean of all of them is the reference line.
+    - The seed is set **once**: R reads its random numbers from one long sequence, and each run uses the next numbers along, so every run is different, but the whole set repeats exactly with the same seed.
+    - The coalescence runs before panel a and uses about 500,000 random numbers first. That's why panel a's history (and B) changed from 30/11.
+- **A test I got wrong (and fixed):** I expected the coalescence time with ν = 1 to be exactly 2 generations. But a line only ends when *its own* individual is the newborn (chance N/J per step), so the mean is 2 × (1 + 1/2 + … + 1/J), the "coupon collector" result. The code was right; the test now checks this.
+
 This replaces the percentile-based burn-in described further down (kept as a record of how the idea developed).
 
 **Exact burn-in, measured in the run itself (one seed = one analysis):**
@@ -425,6 +449,108 @@ This replaces the percentile-based burn-in described further down (kept as a rec
 **Tests:** the test file sets `run_part2 <- FALSE` so sourcing the script for testing doesn't run the 50 s simulation. New checks for the label-based forgetting check, the coalescence function, the time-based photos and the ν = 0 error.
 
 **Wording for the caption/paragraph:** "Snapshots for panel b begin at generation B, when no species from either starting community remained (dashed line). The coalescence-expected forgetting time, averaged over 5,000 simulations, is 62 generations (dotted line)."
+
+#### How `coalescence_time` simulates the forgetting time (in depth, 01/12)
+
+![One coalescence run with 4 individuals, and the 4 waits the function draws](images/coal_time_explained.png)
+
+**1. What is being simulated.** The **family tree of J individuals alive "today"**, traced **backwards** until every line of ancestry has ended. It is an *imaginary* community at equilibrium, not the forward run in the figure. Only one number is kept from each tree: **how far back the last line ended**.
+
+**2. Where it starts: "today", with J lines.**
+- Each individual alive today has one **line of ancestry**: itself, its parent, its grandparent, and so on. So the start is **J lines** (100 for the defaults).
+- Time is measured **backwards from today**: 0 = today, and counting up into the past. There's no generation number like "generation 200". The answer means "this many generations before today".
+- No species are known at the start, and none are needed.
+
+**3. The two things that can happen to the lines (going back in time).**
+
+| Event | What it means | Lines |
+|---|---|---|
+| **Merge** | two of today's individuals turn out to share an ancestor (one line's newborn had another of our lines as its parent) | 2 lines become 1: **one fewer** |
+| **End** | a line reaches the birth of its species (its newborn was a speciation) | that line stops: **one fewer** |
+
+**4. Why there are exactly J waits.** Every event, merge or end, removes **exactly one** line. Going from J lines to 0 therefore always takes **exactly J events**, whatever the mix. Before each event there is a **wait** (how many steps back until it happens), so **J lines → J events → J waits**. With J = 4 (figure, panel A):
+
+| Event | Lines before → after | Wait before it (this run) |
+|---|---|---|
+| B and C merge | 4 → 3 | 1 step |
+| A ends | 3 → 2 | 2 steps |
+| (B,C) and D merge | 2 → 1 | 4 steps |
+| the last line ends | 1 → 0 | 37 steps |
+| | **total** | **44 steps = 22 generations** |
+
+This is also why nothing needs to *check* when a run is finished: it's always over after J events.
+
+**5. What the last line ending means.**
+- Each line ends at the birth of its species. Lines from young species end early (going back); lines from old species end late.
+- So the **last** line to end belongs to the **oldest species alive today**, and it ends at **that species' birth**.
+- **Forgetting time = the age of the oldest species alive today.** If even the oldest species was born after the start, every species is newer than the start, and nothing from the start is left.
+- That's exactly what the forward label check measures (the first generation where all labels are newer than the start). Read forwards, the coalescence says "a community needs to be at least this many generations past its start before none of the starting species survive".
+
+**6. The chance that something happens in one step back (p_N).** One step back undoes one death and birth. It matters to our N lines only if:
+- (a) the newborn is one of our N individuals: chance **N / J**; **and**
+- (b) either it was a **new species** (chance **ν**, so the line ends), or its **parent was another of our lines** (chance (1 − ν) × (N − 1)/(J − 1), so a merge).
+
+Together: **p_N = (N/J) × [ν + (1 − ν)(N − 1)/(J − 1)]**.
+
+| N lines left | J = 4, ν = 0.1: p_N | average wait 1/p_N | J = 100, ν = 0.1: p_N | average wait |
+|---|---|---|---|---|
+| J (all) | 1 | 1 step | 1 | 1 step |
+| 3 | 0.525 | 1.9 steps | 0.0035 | 282 steps |
+| 2 | 0.2 | 5 steps | 0.0022 | 458 steps |
+| 1 | 0.025 | 40 steps | 0.001 | 1,000 steps |
+
+With many lines, a random birth almost always involves one of them, so the waits are short. With one line left, its individual has to be the newborn (1 in J) **and** it has to be a speciation (ν), so the wait is long: J/ν steps = **2/ν generations** on average, whatever J is.
+
+**7. Two ways to simulate it, with the same result.**
+- **Literal version:** go back one step at a time and roll dice each step. Is the newborn one of our lines? If so, is it a speciation (end)? If not, is the parent one of our lines (merge)? Most rolls are "nothing happens": with 1 line left out of 100, you'd roll about 1,000 times before anything happens.
+- **What the function does:** skip the "nothing happens" rolls. Think of a coin that lands heads with chance p. Counting flips until the first heads one by one (slow) gives exactly the same odds as asking R directly "how many flips until the first heads?" (fast). `rgeom()` is that direct question. So for each line count N, the function draws **the number of steps until the next event** in one go, with chance p_N per step.
+- **Why it can ignore which lines merge:** the waits only depend on *how many* lines are left, not *which* ones. Every event removes one line either way.
+- **Evidence the two agree:**
+    - forward simulations counted step by step until no starting species was left gave a median of 59.5 generations, against 58.3 from the coalescence (J = 100, ν = 0.1);
+    - a loop version drawing one wait at a time gave the same distribution as the all-at-once version used in the code (median 57.2 vs 58.0; 99% 139.8 vs 137.6).
+- This is the "skip the boring steps" idea from Lecture 7: Gillespie's *"how long until the next event?"*.
+
+**8. The code, line by line** (values for J = 4, ν = 0.1, the run in the figure):
+
+```r
+coalescence_time <- function(J, nu) {
+  N <- 1:J                                                  # lines left: 1, 2, ..., J
+  p <- (N / J) * (nu + (1 - nu) * (N - 1) / (J - 1))        # equation 1
+  p <- pmin(p, 1)                                           # rounding can push N = J just above 1
+  waits <- rgeom(J, p) + 1                                  # equation 2: steps until each event
+  return(sum(waits) / (J / 2))                              # equation 3, in generations
+}
+```
+
+| Line | What it does | J = 4 value | J = 100 (defaults) |
+|---|---|---|---|
+| `N <- 1:J` | every line count that will occur: one wait is needed for each | `1 2 3 4` | `1 2 … 100` |
+| `p <- (N / J) * (...)` | the chance per step that something happens, for each N (section 6). R calculates all J at once. | `0.025 0.2 0.525 1` | `0.001 0.0022 … 1` |
+| `p <- pmin(p, 1)` | safety: computer rounding can give 1.0000000001 for N = J, which `rgeom` rejects as a probability. `pmin` caps it at 1. | unchanged | unchanged |
+| `waits <- rgeom(J, p) + 1` | draws one wait for each N. `rgeom` counts the "tails" *before* the first "heads", so + 1 includes the step where the event happens. | e.g. `37 4 2 1` | 100 waits, e.g. 2,008 for N = 1 |
+| `sum(waits)` | the total number of steps back until the last line ended | 44 | e.g. 3,769 |
+| `/ (J / 2)` | converts steps to generations (J/2 steps = 1 generation) | 44 / 2 = **22** | 3,769 / 50 = **75.4** |
+
+**9. `coalescence_reference`, line by line.** One run is as random as one forward run, so the reference line averages many.
+
+```r
+coalescence_reference <- function(J, nu, max_runs, time_limit) {
+  start <- Sys.time()                                   # start a stopwatch
+  times <- numeric(max_runs)                            # an empty slot for each run's result
+  n_runs <- 0                                           # runs done so far
+  while (n_runs < max_runs && seconds_since(start) < time_limit) {   # until 5,000 runs or 3 s
+    n_runs <- n_runs + 1
+    times[n_runs] <- coalescence_time(J, nu)            # one run's forgetting time
+  }
+  return(list(mean = mean(times[1:n_runs]), n_runs = n_runs))        # mean of the runs actually done
+}
+```
+
+- Each run's forgetting time is stored (e.g. 75.4, 48.0, 91.2, …), and only the runs actually done are averaged (`times[1:n_runs]`).
+- **Defaults: 5,000 runs in about 0.5 s, mean ≈ 62 generations.** That's the dotted line on panel a, and its legend states the number of runs.
+- **The seed** is set once, at the top. Each run uses the next random numbers in R's sequence, so every run is different, but the whole set repeats exactly with the same seed.
+
+**10. What it is not.** It is not the lecture's slide-58 algorithm. That one tracks **which** lines merge and records their counts, giving the **species abundances** (panel b's shape) but no timing. This one tracks **when** events happen and ignores which lines, giving the **forgetting time** but no abundances. Both simulate the same backwards process. Whether this counts towards the stretch goal is the question sent to the professor.
 
 #### Update (30/11): burn-in from coalescence instead of a fixed rule. (Later replaced the same day: see FINAL LOGIC above)
 - **Decision:** the burn-in comes from a new function `coalescence_time(J, nu)`, run **3,000 times**; burn-in = its 99th percentile, minus the T generations panel a already ran (never below 0). This replaces the 4/ν + J/8 rule.
