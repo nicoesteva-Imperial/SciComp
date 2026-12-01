@@ -408,18 +408,17 @@ plot_panel_b <- function(octaves_max, octaves_min, n_max, n_min, gap, burn_in, s
 
   # 4. title, subtitle, panel label and legend
   title("Species abundance distribution at equilibrium", line = 2.4)
-  # subtitle from the actual run: totals over both runs (each snapshot = gap generations)
+  # subtitle and legend from the actual run: each snapshot covers `gap` generations,
+  # so generations simulated after the burn-in = snapshots x gap, for each run
   big <- function(x) format(x, big.mark = ",")
   mtext(sprintf("One snapshot every %d generations after the burn-in (generation %s)", gap, big(burn_in)),
-        side = 3, line = 1.2, cex = 0.8)
-  mtext(sprintf("Total: %s snapshots covering %s generations",
-                big(n_max + n_min), big((n_max + n_min) * gap)),
-        side = 3, line = 0.3, cex = 0.8)
+        side = 3, line = 0.8, cex = 0.8)
   mtext("b", side = 3, line = 2.4, adj = -0.12, font = 2, cex = 1.5)   # panel label
-  legend("topright", legend = c(sprintf("Maximum initial richness (%s snapshots)", big(n_max)),
-                                sprintf("Minimum initial richness (%s snapshots)", big(n_min)),
-                                "Error bars: ± 1 SD across snapshots"),
-         fill = c("red", "blue", NA), border = c("black", "black", NA), bty = "n", cex = 0.85)
+  legend("topright",
+         legend = c(sprintf("Maximum initial richness (%s snapshots, %s generations)", big(n_max), big(n_max * gap)),
+                    sprintf("Minimum initial richness (%s snapshots, %s generations)", big(n_min), big(n_min * gap)),
+                    "Error bars: ± 1 SD across snapshots"),
+         fill = c("red", "blue", NA), border = c("black", "black", NA), bty = "n", cex = 0.75)
 }
 
 

@@ -356,3 +356,18 @@ Finished in 49.1 s. Saved results/part2_neutral_model.pdf
 - Then Part 3.
 
 **AI use.** I designed these changes on 30/11 (see that entry) and approved the implementation plan today. Claude Code wrote the code from the plan (new functions, changes to my existing functions, the run section and the new tests), ran the edge-case checks and fixed the figure layout. I checked the messages, the figure and the test results.
+
+### 2026-12-01 15:45 – Part 2: error bars, clearer labels, first look at Part 3
+
+**What I did since this morning.**
+- **Error bars on panel b.** Each bar now has ± 1 standard deviation across the snapshots (cut off at 0 so it can't go negative). `equilibrium_octaves` keeps a running total of the squared octave counts alongside the running total, so the SD comes out at the end without storing every snapshot.
+    - **Why SD and not standard error:** snapshots only 5 generations apart are strongly correlated (most of the community is the same), so the SE (SD ÷ √n) would make the averages look far more precise than they are. The SD shows how much the distribution really varies from snapshot to snapshot, which is the thing panel b is about.
+- **Clearer labels.** The subtitle "Total: … snapshots covering … generations" confused me, because it added the two runs together. The legend now gives each run on its own line: "Maximum initial richness (n snapshots, n × 5 generations)" and the same for the minimum start. The subtitle just says one snapshot every 5 generations after the burn-in (generation B).
+- **Unequal snapshot counts.** The two runs get roughly 3,000–3,700 snapshots each, and not the same number, because each gets half of the remaining time and the two runs finish at different speeds. I decided **not** to force them to be equal: with thousands of snapshots each, the averages are already stable, and the legend states both numbers.
+- **Tests:** 72 checks, all passing, including one showing that the running-total SD formula gives exactly the same answer as R's `sd()`.
+
+**Where Part 2 stands.** The code and figure are done. Still to do: the 100-word caption and ≤ 150 words of interpretation (I'll write these myself), and the coalescence stretch goal, which depends on the professor's reply.
+
+**Part 3: first look.** I listed the options from the brief's "inspiration" list (spatial structure; sizes or ages; dispersal or fecundity; nearly neutral; two habitats with specialists; host–parasite guilds; habitat loss and extinction debt; protracted or variable speciation) and what each would change in my Part 2 code. Nearly neutral, habitat loss and protracted speciation are the closest to my existing functions. I haven't chosen yet; next I need to read a paper for the question and find the slides from the 23/11 microproject lecture.
+
+**AI use.** I asked for the error bars and decided on the wording of the labels and on not equalising the snapshot counts. Claude Code explained SD vs SE with my numbers, implemented the changes and the new tests, and summarised the Part 3 options from the brief. Useful prompt: "state the total number of generations per max and per min … will it be an issue that max and min don't run the exact same number of times?"
