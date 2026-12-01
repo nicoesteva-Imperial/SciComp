@@ -408,15 +408,16 @@ plot_panel_b <- function(octaves_max, octaves_min, n_max, n_min, gap, burn_in, s
 
   # 4. title, subtitle, panel label and legend
   title("Species abundance distribution at equilibrium", line = 2.4)
-  # subtitle from the actual run: the last snapshot is at B + snapshots x gap
+  # subtitle from the actual run: totals over both runs (each snapshot = gap generations)
   big <- function(x) format(x, big.mark = ",")
-  mtext(sprintf("Snapshots every %d gen. from gen. %s (burn-in)", gap, big(burn_in)),
+  mtext(sprintf("One snapshot every %d generations after the burn-in (generation %s)", gap, big(burn_in)),
         side = 3, line = 1.2, cex = 0.8)
-  mtext(sprintf("max start: %s (to gen. %s); min start: %s (to gen. %s)",
-                big(n_max), big(burn_in + n_max * gap), big(n_min), big(burn_in + n_min * gap)),
+  mtext(sprintf("Total: %s snapshots covering %s generations",
+                big(n_max + n_min), big((n_max + n_min) * gap)),
         side = 3, line = 0.3, cex = 0.8)
   mtext("b", side = 3, line = 2.4, adj = -0.12, font = 2, cex = 1.5)   # panel label
-  legend("topright", legend = c("Maximum initial richness", "Minimum initial richness",
+  legend("topright", legend = c(sprintf("Maximum initial richness (%s snapshots)", big(n_max)),
+                                sprintf("Minimum initial richness (%s snapshots)", big(n_min)),
                                 "Error bars: ± 1 SD across snapshots"),
          fill = c("red", "blue", NA), border = c("black", "black", NA), bty = "n", cex = 0.85)
 }
@@ -462,7 +463,7 @@ if (!exists("run_part2") || isTRUE(run_part2)) {
     run_min$forget_state <- f$forget_state
   }
   B <- max(run_max$forget_gen, run_min$forget_gen)   # the later of the two runs
-  cat(sprintf("Burn-in (exact, this run): max start forgot at generation %d, min start at %d -> B = %d\n",
+  cat(sprintf("Burn-in (exact, this run): maximum-richness run forgot at generation %d, minimum-richness run at %d -> B = %d\n",
               run_max$forget_gen, run_min$forget_gen, B))
   if (B <= T_gen) {
     cat(sprintf("Panel b photos start at generation %d (inside panel a, which runs to %d)\n", B, T_gen))
@@ -483,7 +484,7 @@ if (!exists("run_part2") || isTRUE(run_part2)) {
                                 B - run_max$forget_gen, gap, halfway)
   eq_min <- equilibrium_octaves(run_min$forget_state$community, nu, run_min$forget_state$next_label,
                                 B - run_min$forget_gen, gap, deadline)
-  cat(sprintf("Panel b: %d snapshots (max start) and %d (min start), every %d generations\n",
+  cat(sprintf("Panel b: %d snapshots (maximum-richness run) and %d (minimum-richness run), every %d generations\n",
               eq_max$n_snapshots, eq_min$n_snapshots, gap))
 
   # 5. Save the two-panel figure.
