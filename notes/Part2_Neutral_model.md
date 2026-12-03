@@ -232,6 +232,13 @@ Like in Part 1, a random model is tested through things that must **always** be 
 
 Full explanation: [`notes/Coalescence.md`](Coalescence.md).
 
+### Professor's answer (received 02/12)
+1. **Does the coalescence forgetting-time reference count towards the stretch goal?** Yes. The stretch goal is deliberately open-ended, so more could be done, but **don't return to it until Part 3 is well underway**.
+2. **What was intended:** panel b from coalescence (the slide-58 algorithm, giving abundances) and panel a forward in time, so that larger parameter values can be simulated within the time limit.
+3. **My understanding of coalescence is correct.** He didn't check the equations themselves.
+
+**Decision:** park the stretch goal. Part 2 stays as it is (forward panel a + panel b, coalescence reference line). If time allows after Part 3, add slide-58 coalescence octaves to panel b (plan already sketched: `coalescence_abundances`, `coalescence_octaves`, ~8 s of the budget).
+
 ### The idea
 - Today's community is fully determined by the **ancestry lines (lineages)** of today's J individuals. Simulating everyone else in the past is wasted work.
 - Trace lineages **backwards in time**:
@@ -557,7 +564,7 @@ coalescence_reference <- function(J, nu, max_runs, time_limit) {
 - **Defaults: 5,000 runs in about 0.5 s, mean ≈ 62 generations.** That's the dotted line on panel a, and its legend states the number of runs.
 - **The seed** is set once, at the top. Each run uses the next random numbers in R's sequence, so every run is different, but the whole set repeats exactly with the same seed.
 
-**10. What it is not.** It is not the lecture's slide-58 algorithm. That one tracks **which** lines merge and records their counts, giving the **species abundances** (panel b's shape) but no timing. This one tracks **when** events happen and ignores which lines, giving the **forgetting time** but no abundances. Both simulate the same backwards process. Whether this counts towards the stretch goal is the question sent to the professor.
+**10. What it is not.** It is not the lecture's slide-58 algorithm. That one tracks **which** lines merge and records their counts, giving the **species abundances** (panel b's shape) but no timing. This one tracks **when** events happen and ignores which lines, giving the **forgetting time** but no abundances. Both simulate the same backwards process. Whether this counts towards the stretch goal is the question sent to the professor. **Answered 02/12: yes, it counts (see section 7).**
 
 #### Update (30/11): burn-in from coalescence instead of a fixed rule. (Later replaced the same day: see FINAL LOGIC above)
 - **Decision:** the burn-in comes from a new function `coalescence_time(J, nu)`, run **3,000 times**; burn-in = its 99th percentile, minus the T generations panel a already ran (never below 0). This replaces the 4/ν + J/8 rule.

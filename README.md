@@ -371,3 +371,77 @@ Finished in 49.1 s. Saved results/part2_neutral_model.pdf
 **Part 3: first look.** I listed the options from the brief's "inspiration" list (spatial structure; sizes or ages; dispersal or fecundity; nearly neutral; two habitats with specialists; host–parasite guilds; habitat loss and extinction debt; protracted or variable speciation) and what each would change in my Part 2 code. Nearly neutral, habitat loss and protracted speciation are the closest to my existing functions. I haven't chosen yet; next I need to read a paper for the question and find the slides from the 23/11 microproject lecture.
 
 **AI use.** I asked for the error bars and decided on the wording of the labels and on not equalising the snapshot counts. Claude Code explained SD vs SE with my numbers, implemented the changes and the new tests, and summarised the Part 3 options from the brief. Useful prompt: "state the total number of generations per max and per min … will it be an issue that max and min don't run the exact same number of times?"
+
+### 2026-12-02 17:45 – Professor's reply on coalescence; choosing the Part 3 topic
+**Professor's reply** (to my 30/11 question):
+1. The coalescence reference line **counts towards the Part 2 stretch goal**. The stretch goal is open-ended, so more could be done, but I shouldn't return to it until Part 3 is well underway.
+2. What was originally intended: panel b from coalescence and panel a forward in time, so that larger parameter values can be simulated.
+3. My understanding of coalescence is correct (he didn't check the equations themselves).
+
+**Decision:** Part 2 stays as it is. The slide-58 coalescence version of panel b is parked (the plan is already in my notes). This is recorded in `notes/Part2_Neutral_model.md`, section 7.
+
+**Part 3 topic: habitat loss and extinction dynamics** (option 7 in the brief). I chose it because it builds directly on my Part 2 model: losing habitat means a smaller community J.
+- My starting paper is **de Jager and Pos (2026), *Ecosphere***: an individual-based model in which species differ in dispersal. When species differ, habitat loss costs far more species, and whether scattered (random) loss looks good or bad depends on *when* you count species.
+- Claude Code couldn't open the paper (the publisher blocks automated access), so it used the public Crossref record to get the abstract and all 61 references. Once I downloaded the PDF through Imperial, it broke the paper down figure by figure in `notes/Part3_Habitat_loss.md`.
+- **The key idea with my own numbers:** J = 100 → 50 should eventually take richness from E[S] ≈ 26 to ≈ 13 species, but not straight away. The species still to be lost are the **extinction debt**.
+- **A gap the authors name themselves:** "time between habitat loss events, as well as the magnitude of habitat loss per event … further investigation is needed."
+
+**References.** I now have more than the 10 needed: about 20 from the paper's reference list, plus 12 similar papers, each checked on Crossref (authors, journal, volume, DOI). The most relevant are Thompson, Chisholm and Rosindell (2019), Tilman *et al.* (1994), Halley and Iwasa (2011) and Halley, Sgardeli and Triantis (2014).
+
+**Reflection.** I spent a while choosing the topic, but reading the main paper properly first means the question will come from a real gap rather than from what's easiest to code.
+
+**AI use.** I chose the topic and the starting paper. Claude Code found and checked references, broke down the paper, and recorded the professor's answer in my notes. I'll check every reference against its abstract before citing it.
+
+### 2026-12-03 17:25 – Part 3: reading, model design, code up to the pilot
+**Reading.**
+- Claude Code collected the abstracts of the 14 most relevant papers into `notes/Part3_Abstracts.md`, and I downloaded Thompson *et al.* (2019), Halley and Iwasa (2011) and **Campos *et al.* (2012, *Oikos*)**.
+- Campos *et al.* is my Part 2 model on a grid where some squares are destroyed (percolation). At equilibrium, *more* fragmented landscapes hold *more* species, because isolated patches evolve their own species. But that takes about 1/ν generations, roughly a million for their ν. It says nothing about the short term, where de Jager and Pos find the opposite.
+- Claude Code drew `notes/images/oikos_percolation.png`. At p = 0.5927, 111 separate clusters; with the same habitat left as compact holes, only 1.
+- I also learned what **E[S]** means: the expected richness, Σ θ/(θ + k). For J = 100 and ν = 0.1 it's 25.89, which matches my Part 2 panel b (25.85).
+
+**My question:** how does variation in dispersal ability between species (DD vs SD, from de Jager and Pos) affect which species survive, and how fast species are lost, when cells disappear in random, fractal or clustered patterns? It combines Campos' landscape with de Jager and Pos's dispersal, and my Part 2 engine.
+
+**Design decisions** (each one discussed with numbers; log in `notes/Part3_Combined_design.md`, section 5):
+
+| Question | My decision | Why |
+|---|---|---|
+| Size | 15 × 15 cells × 75 trees = 16,875 | de Jager's 400,000 is too slow in R |
+| Update rule | **birth first** (a seed lands and replaces a tree) | I first chose death first (already coded), but the timing showed death first ≈ 17.7 s per generation vs 0.22 s, and birth first matches de Jager and Pos |
+| Edges | closed | I guessed short dispersers suffer more at edges; the calculation showed the opposite (λ = 0.8 loses 29% of seeds on an edge cell, λ = 0.3 only 4.8%) |
+| New species | ν = 0.001, arriving as immigrants in a random cell | literature: about 1 × 10⁻⁴ new species per recruit on Barro Colorado Island (Condit *et al.* 2012), ~10⁻³ (Jabot and Chave 2009), 0.0003 (de Jager and Pos) |
+| Dispersal | SD: λ = 0.8; DD: λ ~ Uniform(0, 1) | as in de Jager and Pos |
+| Habitat loss | 5% every k = 100 generations (11 or 12 cells), trees in destroyed cells die | gradual loss is the gap the authors name |
+| Loss patterns | μ = 1, 3, 5 (random, fractal, clustered) from their eq. 2 | one function gives all three |
+| Start | every cell holds species 1–75, one tree each | copied from de Jager and Pos |
+| Burn-in | exact label rule from Part 2, checked in a pilot | in DD the rule is necessary but not proven sufficient |
+
+**Ideas I dropped, and why:**
+- **A cell disappearing when it holds too many species:** habitat loss is caused from outside, and destroying the richest cells would mix up the treatment with the response.
+- **Sweeping k as a full factor:** 18 combinations would be too many to interpret in 1,000 words. Instead: k = 100, plus sensitivity runs at k = 20 and 500, as de Jager and Pos did.
+
+**Code (I approved the implementation plan; Claude Code wrote it):**
+- `code/part3_model.R` and `code/test_part3.R`, with **54 tests, all passing**. They include:
+    - a one-cell version that reduces to Part 2: 26.12 species simulated vs 26.04 in theory;
+    - kernel and edge-loss values matching the hand calculations;
+    - clustered loss really clustering: 96% of new cells touch the hole for μ = 5, vs 53% for μ = 1.
+- **Speed:** 0.06 s per generation (SD), 0.11 s (DD), about 2–4× faster than estimated.
+- `code/part3_pilot.R`: 20 pilot runs, 12 to check the burn-in from different starts and 8 to justify k. **Row 3 is running now.**
+- `notes/Part3_Workflow.md`: a flowchart of the plan, with what to do if each check fails.
+
+**Problems and reflections.**
+- I mixed up "SD vs DD" (dispersal) with "maximum vs minimum start" (the starting community). Separating them showed that two starts are useful for *checking the burn-in*, not for the main question.
+- Two of my guesses were wrong (death first being easier; edges hurting short dispersers). Doing the numbers before coding saved me from building on them.
+- The runs are long, so I tried to fix every detail before coding, as the brief advises.
+
+**Next:**
+- Read the pilot results and decide the burn-in rule and k.
+- Write the HPC scripts and run a test job.
+- Run the main 140 jobs.
+
+**AI use.** I designed the question and made each decision above, after asking for the numbers behind each option. Claude Code:
+- explained the papers and concepts;
+- did the timing and edge calculations;
+- searched for realistic ν values;
+- wrote the plan, the model, the tests, the pilot script and the flowchart from my decisions.
+
+Useful prompts: "is there any benefit for doing birth first"; "if you can find some literature that uses a realistic value please find it and cite it"; "would sweeping change the initial question we posed?".
