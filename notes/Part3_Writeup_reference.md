@@ -4,7 +4,7 @@ Built 07/12 from the design log ([Part3_Combined_design.md](Part3_Combined_desig
 
 **Purpose:** everything needed to write the report quickly, in one place, laid out in the order of the report. This sheet records the choices, numbers and sources; the wording is mine to write.
 
-Every number here comes from our runs or the cited papers. ⚠ = still to verify before citing. Main-run results are **pending** (HPC); section 3 holds the pilot numbers.
+Every number here comes from our runs or the cited papers. ⚠ = still to verify before citing. Main-run results (HPC, 1,170 runs, 07/12) are in section 3a; the pilot numbers are in 3b.
 
 ---
 
@@ -14,7 +14,7 @@ Every number here comes from our runs or the cited papers. ⚠ = still to verify
 |---|---|---|---|
 | Introduction | ~200 | habitat loss, extinction debt; neutral vs dispersal-variable models; the gap; question and hypotheses | – |
 | Methods | ~300 | model, immigration, scenarios, loss, burn-in, k, runs (HPC), analysis | conceptual figure (`part3_parameters.png`, simplified) |
-| Results | ~250 | species lost vs % lost (SD, narrow, wide × 3 patterns); immediate vs delayed; mean λ; which species survive | main multi-panel figure (to make) |
+| Results | ~250 | species lost vs % lost (SD, narrow, wide × 3 patterns); immediate vs delayed; mean λ; which species survive | main figure (`part3_results.png`, 5 panels) + Table 1 (`results/part3_table1.csv`); S1 optional |
 | Discussion | ~250 | answer, mechanism, comparison with de Jager and Pos, limitations, implications | – |
 
 **The question (restated 04/12):**
@@ -102,24 +102,55 @@ Every number here comes from our runs or the cited papers. ⚠ = still to verify
 ### 2f. Verification and computing
 | Item | Detail |
 |---|---|
-| Tests | 84 automated checks (`code/test_part3.R`). Key ones: kernel shares; zero-sum; pool against theory (152.5 species vs E[S] = 152.7; 47.5 singletons vs 47.7); arrival weights (9.6× for 10× abundance; 1.69× for λ 1.0 vs 0.6, expected 1.67); m = 1 sampling check (31.83 vs 31.80); reproducibility |
+| Tests | 95 automated checks (`code/test_part3.R`). Key ones: kernel shares; zero-sum; pool against theory (152.5 species vs E[S] = 152.7; 47.5 singletons vs 47.7); arrival weights (9.6× for 10× abundance; 1.69× for λ 1.0 vs 0.6, expected 1.67); m = 1 sampling check (31.83 vs 31.80); reproducibility |
 | Pilot 2 | 90 runs: start independence (Part A) and debt timing (Part B) |
 | HPC | Imperial CX3, PBS array jobs (Part 1 template); ≤ 100 jobs × 12 h for all of Part 3 (course rule) |
 | Software | R; base graphics; scripts in `code/part3_*.R` |
 
 ---
 
-## 3. Results so far (pilots, NOT the final results)
+## 3. Results
 
+### 3a. Main results: checklist for writing the Results
+Main block: m = 0.03, k = 100, 50 replicates per scenario × pattern (450 runs). Sensitivity: 4 blocks × 180 runs. **1,170/1,170 runs finished, 0 failed** (CX3, 20 array jobs).
+- **Values:** mean (95% CI).
+- **"% remaining":** species 100 generations after a step, as % of richness just before the first step.
+- **Paired differences:** same seed, so the same pool.
+- **Sources:** `results/part3_analysis.rda`, `results/part3_table1.csv`; the design log, sections 13 and 13a.
+
+**Order to write them in:** answer each part of the question in turn (✔ = supported).
+
+| # | Claim to write | Numbers | Figure |
+|---|---|---|---|
+| R0 | Setup worked: same starting richness in every pattern (patterns differ only after B), so comparisons are paired | Richness before loss: SD 131.3 (128.5–134.1), narrow 127.4 (124.7–130.1), wide 113.2 (110.6–115.8) | Table 1 |
+| R1 | **How many (H1 ✔):** DD loses more species than SD, and wide more than narrow, in every pattern | % remaining at 95% loss: SD 30.6–33.0, narrow 21.4–23.0, wide 10.8–10.9 (CIs ±1) | a, Table 1 |
+| R2 | The gap is large and certain (paired by seed) | SD − narrow: +9.3 to +10.1 points; narrow − wide: +10.5 to +12.1 points (every CI excludes 0) | Table 1 |
+| R3 | DD loses species earlier along the gradient | Half the species gone at (median L50): SD 87–90% habitat lost, narrow 78–81%, wide 61–64%. Paired L50 difference: SD − narrow 8–9 points, narrow − wide 14–20 points | a, Table 1 |
+| R4 | Wide DD tracks the habitat line most closely | At 50% loss: SD 84–88% of species remain, narrow 75–79%, wide 60–64% | a |
+| R5 | **Pattern (H3 ✘, weak):** the loss pattern matters little | At 95%, patterns differ by ≤ 2.4 points within a scenario. At 50%: clustered slightly *worse* than random for SD (84.1 vs 88.2) and narrow (74.8 vs 78.7), slightly *better* for wide (64.3 vs 59.6). **Opposite to H3 for SD and narrow** | a |
+| R6 | **How quickly (H4 ✔):** about half the species are lost immediately in every scenario, but DD adds more delayed loss | Immediate: SD 49–50%, narrow 53–55%, wide 51–53%. Delayed (within 100 generations): SD 17–20%, narrow 22–25%, wide 36–38% | b |
+| R7 | The delayed share (the extinction debt) grows with dispersal variation | Delayed as a share of all losses: SD 26–29%, narrow 28–32%, wide 41–43%. Paired narrow − wide delayed: −12 to −15 points | b |
+| R8 | **Short vs long (H2 ✔):** short dispersers take over as habitat is lost | Mean λ of the trees, B → 95%: narrow 0.726 → 0.653; wide 0.494 → 0.265 (random), 0.274 (fractal), 0.280 (clustered). Already below the range mean (0.8) before loss | c |
+| R9 | The species that persist are the shortest dispersers | Only 481 of 36,495 DD species (1.3%) were never absent from B to the end (others turned over by drift and immigration). Survival by the species' λ rank in its run: rank 1 = 39% (narrow), 27% (wide); ranks 2–5 = 14–30%; past rank 10 ≈ 0. Survivors' median λ: narrow 0.61, wide 0.24 (none above 0.32) | d |
+| R10 | Short dispersal helps beyond abundance | Logistic regression, odds ratio per +0.1 λ: 0.004–0.09; adjusted for trees at B and pool abundance: 0.002–0.05 (all CIs < 1) | text |
+| R11 | Counting returns by immigration, short dispersers are still most often present at the end | Present at the end: shortest λ bin 33% (narrow), 29% (wide); other bins about 16–23% (narrow) and 6–10% (wide), rising slightly at long λ (immigrants weighted by λ) | e |
+| R12 | **Robustness (S1):** SD > narrow > wide at every m and k | % remaining at 95% (patterns pooled), SD / narrow / wide: m = 0.01: 27.1 / 14.0 / 7.8; m = 0.03: 31.9 / 22.1 / 10.9; m = 0.1: 37.4 / 34.7 / 19.5; k = 20: 33.8 / 24.5 / 12.3; k = 500: 30.7 / 22.3 / 11.0 | S1 (supplement) or text |
+| R13 | Immigration matters more than the pace of loss | m changes SD by 10 points and narrow by 21; k changes any scenario by about 3 or less. Strong immigration (m = 0.1) almost closes the SD-narrow gap but not the gap to wide. Delayed losses fall with m (wide: 44% of species at m = 0.01, 37% at 0.03, 25% at 0.1) | S1 |
+
+**Figure legend notes:**
+- **(a)** lines = mean of 50 runs, bands = 95% CI, colour = dispersal, line type = loss pattern, dotted = % habitat remaining.
+- **(b)** side by side: solid = immediate (lost at the step), light = delayed (within the next 100 generations), each with a 95% CI.
+- **(c)** DD only (SD is fixed at 0.8); line type = loss pattern.
+- **(d)** proportion of species never absent from B to the end, by λ rank in their run (1 = shortest disperser), with patterns pooled; bands = Wilson 95% CI.
+- **(e)** proportion present at the end, by λ (12 bins), with patterns pooled.
+
+### 3b. Pilots (support the Methods choices)
 | Finding | Numbers | Where |
 |---|---|---|
 | The ranking SD > DD narrow > DD wide holds at every m tested | Equal pool test at 95% loss: m = 0.01: 18 / 10 / 5%; m = 0.03: 18 / 11 / 5%; m = 0.1: 25 / 19 / 10% | design log, 04/12 |
-| Full model (6 runs) | Species left at 95%: SD 33–37%, narrow 15–25%, wide 13–14% | design log, 07/12 |
-| Short dispersers take over | Mean λ before → after: narrow 0.75 → 0.63–0.66; wide 0.52 → 0.27–0.32 | design log, 07/12 |
 | Mild edge advantage even before loss | DD mean λ settles below the mean of the range (narrow 0.72, wide 0.47) | pilot 2 |
-| Per 5% step: immediate vs delayed loss | SD 3.4 vs 1.1; narrow 3.8 vs 1.4; wide 2.8 vs **2.4** species | pilot 2, Part B |
+| Start doesn't matter after B | Differences between start types within 2 SE (richness and mean λ) | pilot 2, Part A |
 | Debt paid quickly | 87% within 100 generations; half-life 7–21 generations | pilot 2, Part B |
-| Early test: only 1–2 extra species lost after a step | Immigration (m = 0.03) limits how far the debt builds up | pilot 2 |
 
 ---
 
@@ -127,13 +158,16 @@ Every number here comes from our runs or the cited papers. ⚠ = still to verify
 
 | Topic | Point | Source |
 |---|---|---|
-| Agreement | DD loses more than SD, and short dispersers take over, as in de Jager and Pos | de Jager and Pos (2026) |
+| Agreement | DD loses more than SD, and short dispersers take over, as in de Jager and Pos (R1, R8) | de Jager and Pos (2026) |
+| Mechanism | Seeds aimed at destroyed or off-grid cells are lost (model rule); long dispersers send more seeds there, so they lose more as habitat shrinks and holes multiply | model; H1 |
+| "How quickly" | DD doesn't only lose more, it loses them *later* after each step (larger debt, R7): forecasts made right after a loss event underestimate DD's losses | Kuussaari *et al.* (2009) |
+| Pattern | Pattern mattered little and, for SD and narrow, clustered loss was slightly worse at 50%, against H3. A possible reason: in a small 10 × 10 grid with closed edges, the remaining habitat is near an edge either way | Campos *et al.* (2012); de Jager and Pos (2026) |
 | Difference | In their **pristine** landscape long dispersers dominated (*"short-distance dispersing species are outcompeted by the long-distance dispersing species"*); in ours short dispersers have a mild edge. Cause: their torus vs our closed edges (a reserve) | de Jager and Pos (2026) |
-| Debt and immigration | Small, quickly paid debt at m = 0.03; immigration rescues species. The debt would be larger with less immigration (m = 0.01 sensitivity) | Halley and Iwasa (2011); Hanski and Ovaskainen (2002) |
+| Debt and immigration | Immigration rescues species: at m = 0.1, SD and narrow nearly converge, while at m = 0.01 all lose more and the delayed share is largest (R12, R13) | Halley and Iwasa (2011); Hanski and Ovaskainen (2002) |
 | Why selection matters | With N·s ≫ 1 (5,000 × ~0.03 ≈ 150), even small fitness differences dominate: random trait variation loses species | Purves and Turnbull (2010); Zhou and Zhang (2008) |
 | Fragmentation debate | Effects depend on when and how we measure | Fahrig (2017); Fletcher *et al.* (2018) |
 | Limitations | Small world (5,000 trees); closed edges; no fecundity–dispersal trade-off (Muller-Landau 2010; Thomson *et al.* 2011 complicate it); λ-weighting of immigrants assumed; start λ fixed (shown not to matter); m and k are model choices (sensitivity runs) | as listed |
-| Implications | Neutral (equal-dispersal) forecasts likely underestimate species loss; random, scattered loss is the most damaging (if confirmed) | de Jager and Pos (2026) |
+| Implications | Neutral (equal-dispersal) forecasts underestimate species loss, by about 10 points of richness for modest variation and about 20 for wide variation; and much of the extra loss arrives late | de Jager and Pos (2026) |
 
 ---
 
@@ -145,7 +179,8 @@ Every number here comes from our runs or the cited papers. ⚠ = still to verify
 | `images/part3_pilot2.png` | Start independence; debt timing | Methods justification (supplement) |
 | `images/part3_loss_patterns.png` | Random, fractal, clustered loss | Methods |
 | `images/part3_seed_kernel.png` | Kernels for λ 0.6 and 1.0; edge and hole losses | Methods |
-| *(to make)* main figure | Species lost vs % lost; mean λ; survival vs λ | Results |
+| `images/part3_results.png` (`results/part3_figure.pdf`) | a % remaining; b immediate vs delayed; c mean λ; d survival by λ rank; e present at end | **Results (main figure)** |
+| `results/part3_figure_S1.pdf` | % remaining at 95% vs m and vs k | Supplement |
 
 ---
 
@@ -186,4 +221,4 @@ Every number here comes from our runs or the cited papers. ⚠ = still to verify
 | k | Generations between loss steps | 100 (sensitivity 20, 500) |
 | B | Burn-in: the generation when the start is forgotten | measured each run |
 | SD / DD | Same / different dispersal | – |
-| Extinction debt | Species lost *after* a step (doomed but still present right after it) | 1–2 per step (pilot) |
+| Extinction debt | Species lost *after* a step (doomed but still present right after it) | delayed losses: 17–38% of species by 95% loss |

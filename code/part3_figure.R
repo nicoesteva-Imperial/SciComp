@@ -56,21 +56,23 @@ draw_main <- function() {
          bty = "n", cex = 0.85, title = "loss pattern")
   panel_title("a. How many: species remaining as habitat is lost")
 
-  # b: how quickly: immediate vs delayed losses by 95%
+  # b: how quickly: immediate and delayed losses side by side (each from 0, own CI)
   sl  <- split_loss[order(match(split_loss$pattern, patterns), match(split_loss$scenario, names(cols))), ]
-  x   <- seq_len(nrow(sl)) + (match(sl$pattern, patterns) - 1) * 0.8
-  top <- max(c(sl$total_hi, sl$total), na.rm = TRUE)
-  plot(NA, xlim = c(0.4, max(x) + 0.6), ylim = c(0, 1.12 * max(100, top)), xaxt = "n", xlab = "",
+  pos <- (match(sl$pattern, patterns) - 1) * 7.5 + (match(sl$scenario, names(cols)) - 1) * 2.3
+  top <- max(c(sl$hi_imm, sl$hi_del, sl$mean_imm), na.rm = TRUE)
+  plot(NA, xlim = c(-0.8, max(pos) + 2), ylim = c(0, 1.18 * top), xaxt = "n", xlab = "", xaxs = "i",
        ylab = "species lost by 95% habitat loss (%)")
   for (i in seq_len(nrow(sl))) {
     col <- cols[as.character(sl$scenario[i])]
-    rect(x[i] - 0.4, 0, x[i] + 0.4, sl$mean_imm[i], col = col, border = NA)
-    rect(x[i] - 0.4, sl$mean_imm[i], x[i] + 0.4, sl$total[i], col = alpha(col, 0.35), border = col)
-    if (!is.na(sl$total_lo[i])) arrows(x[i], sl$total_lo[i], x[i], sl$total_hi[i], angle = 90, code = 3, length = 0.03)
+    xi <- pos[i]; xd <- pos[i] + 1
+    rect(xi - 0.45, 0, xi + 0.45, sl$mean_imm[i], col = col, border = NA)
+    rect(xd - 0.45, 0, xd + 0.45, sl$mean_del[i], col = alpha(col, 0.35), border = col)
+    if (!is.na(sl$lo_imm[i])) arrows(xi, sl$lo_imm[i], xi, sl$hi_imm[i], angle = 90, code = 3, length = 0.02)
+    if (!is.na(sl$lo_del[i])) arrows(xd, sl$lo_del[i], xd, sl$hi_del[i], angle = 90, code = 3, length = 0.02)
   }
-  centres <- tapply(x, as.character(sl$pattern), mean)
+  centres <- tapply(pos + 0.5, as.character(sl$pattern), mean)
   axis(1, at = centres, labels = names(centres), tick = FALSE)
-  legend("topleft", bty = "n", cex = 0.85, fill = c("grey30", alpha("grey30", 0.35)), border = c(NA, "grey30"),
+  legend("topleft", bty = "n", cex = 0.85, ncol = 2, fill = c("grey30", alpha("grey30", 0.35)), border = c(NA, "grey30"),
          legend = c("immediate (at the step)", "delayed (within k = 100 gens)"))
   panel_title("b. How quickly: immediate vs delayed")
 
@@ -83,6 +85,8 @@ draw_main <- function() {
     if (!nrow(d)) next
     ribbon(d$x, d$lo, d$hi, cols[s]); lines(d$x, d$mean, col = cols[s], lwd = 2, lty = ltys[p])
   }
+  legend("right", bty = "n", cex = 0.85, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
+         legend = labels[c("DD_narrow", "DD_wide")])
   panel_title("c. Who takes over: mean dispersal")
 
   # d: who survives: never absent from B to the end, by lambda rank in the run (patterns pooled)
@@ -109,6 +113,8 @@ draw_main <- function() {
     if (!nrow(d)) next
     ribbon(d$lambda_mid, d$lo, d$hi, cols[s]); lines(d$lambda_mid, d$p, col = cols[s], lwd = 2, type = "o", pch = 16, cex = 0.6)
   }
+  legend("topright", bty = "n", cex = 0.85, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
+         legend = labels[c("DD_narrow", "DD_wide")])
   panel_title("e. Present at the end (incl. returns)")
 }
 
