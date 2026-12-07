@@ -276,4 +276,27 @@ for (r in 1:3) st <- birth_generation(st, 1, make_offsets(5), make_target_table(
 check("m = 1: destroyed cells stay empty (NA), habitat cells stay full",
       c(all(is.na(st$trees[!st$habitat, ])), any(is.na(st$trees[st$habitat, ]))), c(TRUE, FALSE))
 
+cat("\n--- 12. HPC run table (code/part3_design.R) ---\n")
+source("code/part3_design.R")
+rt <- make_run_table()
+check("run table: 1,170 runs with unique ids 1..1170", c(nrow(rt), all(rt$run_id == seq_len(nrow(rt)))), c(1170, 1))
+check("runs per block: main 450, each sensitivity block 180", as.vector(table(rt$block)), c(450, 180, 180, 180, 180))
+check("each block: every scenario x pattern equally often", all(sapply(split(rt, rt$block), function(b) length(unique(table(b$scenario, b$mu)))) == 1), TRUE)
+check("block settings: m = 0.03/0.01/0.1/0.03/0.03, k = 100/100/100/20/500",
+      c(sapply(split(rt$m, rt$block), unique), sapply(split(rt$k, rt$block), unique)),
+      c(0.03, 0.01, 0.1, 0.03, 0.03, 100, 100, 100, 20, 500))
+check("paired seeds: SD, narrow, wide (and all mu) share a seed per block x replicate",
+      all(tapply(rt$seed, paste(rt$block, rt$replicate), function(x) length(unique(x))) == 1), TRUE)
+check("seeds differ between blocks and replicates", length(unique(rt$seed)), 50 + 4 * 20)
+all_jobs <- unlist(lapply(1:n_jobs, job_runs, n_runs = nrow(rt), n_jobs = n_jobs))
+check("20 jobs cover every run exactly once", c(length(all_jobs), length(unique(all_jobs)), all(sort(all_jobs) == rt$run_id)), c(1170, 1170, 1))
+check("job 7 runs rows 7, 27, 47, ...", head(job_runs(7, nrow(rt), 20), 3), c(7, 27, 47))
+check("jobs get 58 or 59 runs", range(sapply(1:n_jobs, function(j) length(job_runs(j, nrow(rt), n_jobs)))), c(58, 59))
+check("run_settings: row 3 is DD wide, range 0.2-1.4, mu 1, m 0.03, k 100",
+      { x <- run_settings(rt[3, ]); c(x$lambda_range, x$mu, x$m, x$k) }, c(0.2, 1.4, 1, 0.03, 100))
+check("same seed -> SD and DD runs get identical pool abundances",
+      { set.seed(rt$seed[1]); a <- init_landscape(modifyList(default_settings, run_settings(rt[1, ])))$pool$abundance
+        set.seed(rt$seed[3]); b <- init_landscape(modifyList(default_settings, run_settings(rt[3, ])))$pool$abundance
+        identical(a, b) }, TRUE)
+
 cat(sprintf("\n%d passed, %d failed\n", n_pass, n_fail))

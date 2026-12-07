@@ -9,3 +9,6 @@
 .Rproj.user/
 
 # Large simulation outputs (>10MB) – add specific files here if needed
+
+# Part 3 per-run HPC files (about 1,170; stay on the HPC). Commit results/part3_summary.rda and the logs instead.
+results/part3_runs/*.rda

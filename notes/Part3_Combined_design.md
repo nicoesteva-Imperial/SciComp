@@ -1185,3 +1185,127 @@ All existing geometry, kernel, edge, zero-sum, loss and reproducibility tests st
 - Record the results and decisions (burn-in rule, k) in these notes and in the workflow.
 - Diary entries for 04/12 and 07/12; commit.
 - Then the HPC scripts (Part 1 template, many runs per job), one test job, and the main runs.
+
+### 07/12: pilot step 2 results (90 runs, local; HPC use still 0/100)
+Figure: `images/part3_pilot2.png`. Scripts: `code/part3_pilot.R`, `code/part3_pilot_analysis.R`. Results: `results/part3_pilot2/`.
+
+**Part A: does the community after B depend on the start? Mostly no. PASS (marginal for DD wide richness).**
+
+**Burn-in failures: 0 of 60.** The burn-in is fastest with the default start:
+
+| Scenario | Start λ = 0.8 ("mean") | "uniform" | "low" | "high" | "max" |
+|---|---|---|---|---|---|
+| DD narrow | 302 (max 322) | 1,055 (2,062) | 843 (1,884) | 280 (355) | 306 (421) |
+| DD wide | 247 (340) | 2,372 (4,683) | 2,165 (4,120) | 340 (352) | 214 (235) |
+| SD | 276 (345) | – | – | – | 360 (473) |
+
+*Median B, with the maximum in brackets.*
+
+**Agreement between starts, measured over generations B+500 to B+1,000:**
+- **Mean λ:** the largest difference between starts is 0.008 (narrow) and 0.007 (wide), against 2 SE of 0.008–0.009. Narrow settles at **0.72**, wide at **0.47**.
+- **Richness:** the largest difference is 5.4 (narrow, 2 SE 6.3), 7.0 (wide, 2 SE 6.0) and 5.8 (SD, 2 SE 6.6). Wide's "uniform" start is lowest (111 vs 118), but its spread is the largest. With 5 starts and 5 replicates, a range just over 2 SE is expected by chance.
+- **No trend after B:** the early and late means differ by ≤ 1.8 species and ≤ 0.012 λ.
+- **Top species after B:** 6% in SD, 11–20% in DD.
+
+**Conclusion:** the label burn-in plus the "mean" start is justified. No margin is needed.
+
+**Part B: how fast is the debt paid? Most of it within about 100 generations, but it is small.**
+
+**Per 5% step (k = 1,000), losses split into direct and delayed:**
+
+| Scenario | Direct loss (species, at the step) | Delayed loss (species, over the next 1,000 generations) |
+|---|---|---|
+| SD | 3.4 | 1.1 |
+| DD narrow | 3.8 | 1.4 |
+| DD wide | 2.8 | 2.4 |
+
+**Share of the debt paid by generation 100,** pooled over all steps and scenarios: **87%** (21-generation running mean).
+- By scenario, the curves are noisy because each debt is only 1–2 species: narrow 46%, wide about 100%, SD 84%.
+- Half-lives: 7–21 generations.
+
+**Reading:**
+- About two-thirds of each step's losses are immediate.
+- The delayed part (the debt) is 1–2 species per step. It's largest in DD wide, where it's as big as the direct loss.
+- Most of the debt is paid within 100 generations.
+
+**Decision rule:** the pooled 87% is ≥ 75%, so **keep k = 100**. *(Pending my approval.)* The k = 20 and k = 500 sensitivity runs stay in the main plan.
+
+**Note for the write-up:** with m = 0.03, immigration limits how far the debt can build up. The "how quickly" part of the question is mostly answered by the direct losses at each step, plus a small, quickly paid debt that is largest for wide variation in dispersal.
+
+### 07/12: k decision
+**My decision: keep k = 100**, justified by pilot step 2 (87% of the debt paid within 100 generations, pooled). The k = 20 and k = 500 sensitivity runs stay in the main plan.
+
+## 11. Plan: HPC main runs (07/12, for my approval)
+**Budget:** at most 100 jobs × 12 h for all of Part 3. This plan uses **22 jobs**: 1 test, 20 runs and 1 combine. That leaves 78 for reruns or an iteration (e.g. finer loss steps around a threshold).
+
+### 11a. The run table (1,170 runs)
+| Block | What varies | Scenarios × patterns | Replicates | Runs | Est. min per run | CPU hours |
+|---|---|---|---|---|---|---|
+| 1. Main | m = 0.03, k = 100 | 3 (SD, narrow, wide) × 3 (μ = 1, 3, 5) | **50** | 450 | 2 | 15 |
+| 2. Sensitivity m | m = 0.01 and 0.1 (k = 100) | 3 × 3 | 20 | 360 | 1.5–4 | 17 |
+| 3. Sensitivity k | k = 20 and 500 (m = 0.03) | 3 × 3 | 20 | 360 | 0.7–8 | 26 |
+| **Total** | | | | **1,170** | | **≈ 58** |
+
+**Why the replicate numbers:**
+- **50 in the main block:** with 2 seeds, narrow (15–25%) and wide (13–14%) overlapped. The seed-to-seed SD is about 4–5 percentage points, so 50 replicates give an SE of about 0.7 points per cell, enough to separate them.
+- **20 in the sensitivity blocks:** they only need to show the same direction.
+
+**Seeds:** seed = 1000 × block number + replicate (each value of m or k is its own block). SD, narrow and wide with the same replicate share the **same seed**, so they also share the same pool abundances. That makes the comparisons paired.
+
+**Run times** are from pilot 2: 0.045 s per generation in the loss phase and 0.07 s in intact habitat, measured with 11 runs in parallel on the laptop. The CX3 ran Part 1 at about laptop speed.
+
+### 11b. Packing: 20 array jobs, about 3 h each
+- **Job j runs rows j, j + 20, j + 40, …** That gives each job about 58 runs and a similar mix of cheap and expensive runs: about 3 h of work per job.
+- **Walltime requested: 8 h** (about 2.5× margin); 1 CPU and 2 GB per job.
+- **One file per run** (`results/part3_runs/run_XXXX.rda`), saved straight after each run.
+- **Resumable:** a job skips any run whose file already exists. If a job hits its walltime, resubmitting the same job index finishes only the missing runs.
+- **Wall-clock time:** if the queue starts all 20 jobs together, about 3–4 h from submit to results. Queue waiting time comes on top and can't be predicted.
+
+### 11c. Files (copied from the Part 1 template)
+| File | Runs on | Job |
+|---|---|---|
+| `code/part3_design.R` | sourced by the others | Builds the run table (block, scenario, μ, m, k, replicate, seed); no simulation |
+| `code/part3_hpc.R` | each array job | Runs its share of the table with `run_one()`. With no `PBS_ARRAY_INDEX` it's a **local test**: 2 short runs into `sandbox/part3_hpc_test/`. Reads `JOB_INDEX` / `RUN_LIMIT` for the HPC test job |
+| `code/part3_hpc.sh` | PBS | `#PBS -J 1-20`, walltime 08:00:00, ncpus = 1, mem = 2 GB; loads R; runs `part3_hpc.R` |
+| `code/part3_hpc_test.sh` | PBS (1 job) | The same script, but job 1 limited to 2 runs (`RUN_LIMIT=2`), walltime 0:30:00. Checks modules, paths and saving |
+| `code/part3_submit.sh` | HPC login node | Submits the array job, then the combine job with `depend=afterok` |
+| `code/part3_combine.sh` + `code/part3_combine.R` | PBS (1 job) | Moves the logs; checks all 1,170 files exist; builds `results/part3_summary.rda` |
+
+### 11d. What the combine step saves (small enough to commit: a few MB)
+1. **runs:** one row per run (settings, seed, B, richness before loss, top species' share, mean λ at B, seconds).
+2. **steps:** richness just before, right after and k later, for every step of every run.
+3. **lambda_steps:** mean λ at the end of each interval.
+4. **species:** every species alive at B (λ, pool abundance, first absence, present at the end), with the run's identifiers.
+5. **trace:** richness and mean λ every 10 generations (for time plots).
+
+**The per-run files stay on the HPC,** listed in `.gitignore`. Only the summary and the logs are committed.
+
+### 11e. Tests and order of work
+1. **New checks in `test_part3.R`:**
+   - the run table has 1,170 rows, with unique ids and the expected counts per block;
+   - SD, narrow and wide share seeds within a replicate;
+   - job j's rows are exactly j, j + 20, … and every row belongs to exactly one job.
+2. **Local test:** `Rscript code/part3_hpc.R` makes 2 runs into `sandbox/`, plus `part3_combine.R` on the sandbox files. Then commit and push.
+3. **On the HPC:** `git pull`; `qsub code/part3_hpc_test.sh` (1 job), and check its output and log.
+4. **`bash code/part3_submit.sh`** (20 + 1 jobs); `qstat` until done; then commit the summary and logs from the HPC; `git pull` on the laptop.
+5. **Then (a separate plan):** the analysis script and the main figure.
+
+### 07/12: HPC pipeline implemented and tested locally
+**New files:** `code/part3_design.R` (run table), `part3_hpc.R`, `part3_hpc.sh`, `part3_hpc_test.sh`, `part3_submit.sh`, `part3_combine.sh` and `part3_combine.R`. `.gitignore` now ignores `results/part3_runs/*.rda`.
+
+**Tests: 95/95 PASS.** The 11 new checks cover:
+- the run table: 1,170 rows; 450 / 180 / 180 / 180 / 180 per block; balanced scenario × μ; the block settings;
+- paired seeds, with identical SD/DD pool abundances;
+- 20 jobs covering every run exactly once, with 58–59 runs each.
+
+**Local test** (`Rscript code/part3_hpc.R`): job 1's runs 1 (SD) and 21 (DD wide):
+- run 1: B = 410, 137 → 54 species, **36 s**;
+- run 21: B = 193, 121 → 10 species, **47 s**;
+- rerunning skips both (resume works);
+- `part3_combine.R` on the 2 files builds every table.
+
+**Revised estimate:** run files are about 20–40 KB each, and the summary will be about 9 MB. Real runs are about half the pilot estimate (the pilot ran 11 jobs in parallel), so:
+- about 30 CPU hours in total, about 1.5 h per job;
+- **walltime lowered to 4 h** (still about 2.5× margin; a shorter request usually starts sooner).
+
+**HPC use: 0/100** (the pipeline will use 22).

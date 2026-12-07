@@ -122,7 +122,7 @@ png("notes/images/part3_pilot2.png", width = 2000, height = 1500, res = 160)
 par(mfrow = c(2, 2), mar = c(7.5, 4.6, 3, 1))
 for (what in c("rich_late", "lam_late")) {
   ok <- !is.na(part_a[[what]])
-  grp <- interaction(part_a$scenario, part_a$start, drop = TRUE, sep = "\n")[ok]
+  grp <- interaction(part_a$scenario, part_a$start, drop = TRUE, sep = "\n", lex.order = TRUE)[ok]
   boxplot(part_a[[what]][ok] ~ grp, las = 2, cex.axis = 0.62, xlab = "",
           col = cols[sub("\n.*", "", levels(grp))],
           ylab = if (what == "rich_late") "species (mean, B+500 to B+1000)" else "mean lambda (B+500 to B+1000)",
@@ -130,18 +130,26 @@ for (what in c("rich_late", "lam_late")) {
                          c(rich_late = "Richness", lam_late = "Mean lambda")[what]), cex.main = 0.95)
 }
 par(mar = c(4.6, 4.6, 3, 1))
+# c-d: mean extra species lost t generations after a step (absolute, log time axis),
+# pooled over steps and replicates; t = 0 is right after the step (direct losses excluded)
+drop_curve <- function(d) { agg <- tapply(d$drop, d$t, mean); data.frame(t = as.numeric(names(agg)), drop = as.numeric(agg)) }
 for (j in 1:2) {
-  cv <- if (j == 1) curves_scen else curves_level
+  groups <- if (j == 1) key(part_b_curves, "scenario") else key(part_b_curves, "level")
+  cv  <- lapply(groups, drop_curve)
   pal <- if (j == 1) cols[names(cv)] else c("#9e9e9e", "#616161", "#212121")
-  plot(NA, xlim = c(0, 1000), ylim = c(-0.2, 1.3), las = 1, xlab = "generations after a 5% loss step",
-       ylab = "share of the extinction debt paid",
-       main = sprintf("%s. Debt paid over time, by %s (k = 1,000 pilot)", c("c", "d")[j], c("scenario", "loss level")[j]),
+  plot(NA, xlim = c(1, 1000), ylim = c(-1, 4), log = "x", las = 1,
+       xlab = "generations after a 5% loss step (log scale)",
+       ylab = "extra species lost since the step",
+       main = sprintf("%s. Extinction debt after a step, by %s (k = 1,000 pilot)", c("c", "d")[j], c("scenario", "loss level")[j]),
        cex.main = 0.95)
-  abline(h = c(0, 1), col = "grey80"); abline(v = 100, lty = 2); abline(h = 0.75, lty = 3, col = "grey50")
-  text(105, 1.25, "k = 100", adj = 0, cex = 0.75)
-  for (i in seq_along(cv)) lines(cv[[i]]$t, cv[[i]]$paid, col = pal[i], lwd = 2.2)
-  legend("bottomright", bty = "n", lwd = 2.2, col = pal, cex = 0.78,
-         legend = sprintf("%s (mean debt %.1f species)", names(cv), sapply(cv, function(x) x$debt[1])))
+  abline(h = 0, col = "grey70"); abline(v = 100, lty = 2); text(105, 3.8, "k = 100", adj = 0, cex = 0.75)
+  for (i in seq_along(cv)) {
+    sm <- stats::filter(cv[[i]]$drop, rep(1 / 11, 11), sides = 2)
+    lines(cv[[i]]$t[-1], sm[-1], col = pal[i], lwd = 2.2)
+  }
+  legend("topleft", bty = "n", lwd = 2.2, col = pal, cex = 0.78,
+         legend = sprintf("%s (plateau %.1f species)", names(cv),
+                          sapply(groups, function(d) mean(d$debt[d$t == 0]))))
 }
 dev.off()
 save(part_a, summ_a, part_b_curves, summ_b, file = "results/part3_pilot2/pilot2_summary.rda")
