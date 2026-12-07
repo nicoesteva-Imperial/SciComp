@@ -1,0 +1,6 @@
+Test job starting on cx3-6-3 at Mon  7 Dec 12:26:10 GMT 2026
+Job 1: 2 runs (1, 21 ...) -> results/part3_runs
+run    1: SD        mu = 1 m = 0.03 k = 100 rep  1 | B =   410 | 137 ->  54 species | 32 s
+run   21: DD_wide   mu = 1 m = 0.03 k = 100 rep  3 | B =   193 | 121 ->  10 species | 43 s
+Job 1 finished: 2 runs in 1 min
+Test job finished at Mon  7 Dec 12:27:30 GMT 2026

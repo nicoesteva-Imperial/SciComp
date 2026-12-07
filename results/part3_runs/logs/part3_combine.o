@@ -1,0 +1,5 @@
+Combine job starting on cx3-5-1 at Mon  7 Dec 13:31:59 GMT 2026
+1170 of 1170 run files found in results/part3_runs (0 missing)
+Failed runs: 0 
+Saved results/part3_summary.rda (4.4 MB): 1170 runs, 22230 steps, 145668 species, 387315 trace rows
+Combine job finished at Mon  7 Dec 13:32:45 GMT 2026
