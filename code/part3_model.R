@@ -5,17 +5,22 @@
 # habitat disappear in a random, fractal or clustered pattern?
 #
 # Model (design: notes/Part3_Combined_design.md, section 6):
-#   - 15 x 15 grid of cells, 75 trees per cell, closed edges
+#   - 10 x 10 grid of cells, 50 trees per cell, closed edges (small world, 04/12)
 #   - birth first (de Jager & Pos 2026): a random tree sends one seed to a cell
 #     drawn from its dispersal kernel e^(-distance/lambda) over an 11 x 11 window;
 #     a seed aimed at a destroyed or off-grid cell is lost; otherwise it replaces
 #     a random tree in the target cell (zero-sum: 75 trees per habitat cell)
-#   - immigration of new species: with probability nu per attempt, a new species
-#     replaces a random tree in a random habitat cell (never lost)
-#   - SD: every species has lambda = 0.8; DD: lambda ~ Uniform(0, 1)
-#   - start (de Jager & Pos 2026): every cell holds species 1..75, one tree each
-#   - exact burn-in: first generation with no starting species left (Part 2 rule)
-#   - habitat loss: round(i x 11.25) cells lost after step i, one step every
+#   - immigration from a neutral metacommunity (plan v4, 04/12): with probability
+#     m per attempt, a species from a regional pool replaces a random tree in a
+#     random habitat cell. The pool (theta = 50, 100,000 trees) is built with the
+#     neutral sampling rule; a pool species arrives with probability proportional
+#     to its pool abundance x lambda (de Jager & Pos 2026). No local speciation (nu).
+#   - SD: every species has lambda = 0.8; DD: lambda ~ Uniform(0.6, 1.0), mean 0.8,
+#     so SD and DD differ ONLY in the variation between species (plan v2, 04/12)
+#   - start (de Jager & Pos 2026): every cell holds species 1..n_trees, one tree each
+#   - exact burn-in: first generation with no starting species left (Part 2 rule;
+#     start species have labels 1..n_start, pool species n_start + 1 onwards)
+#   - habitat loss: round(i x 5% of cells) lost after step i, one step every
 #     k generations; cells chosen by de Jager & Pos eq. 2 (mu = 1, 3, 5)
 #
 # This file only DEFINES functions. Use it with
@@ -48,14 +53,20 @@ local({
 # Default settings (one run). The pilot and HPC scripts change some of these.
 # ---------------------------------------------------------------------------
 default_settings <- list(
-  n_side      = 15,      # grid is n_side x n_side cells
-  n_trees     = 75,      # trees per habitat cell
+  n_side      = 10,      # grid is n_side x n_side cells (small world: shorter burn-in)
+  n_trees     = 50,      # trees per habitat cell -> 5,000 trees in total
   half_width  = 5,       # dispersal window is (2 * half_width + 1)^2 = 11 x 11 cells
-  nu          = 0.001,   # probability per attempt that a new species immigrates
-  dispersal   = "DD",    # "SD" (all lambda = 0.8) or "DD" (lambda ~ Uniform(0, 1))
+  m           = 0.03,    # probability per attempt that an immigrant from the pool arrives
+  theta       = 50,      # pool diversity (fundamental biodiversity number; BCI: Hubbell 2001)
+  pool_size   = 100000,  # trees in the metacommunity pool
+  pool_weight = "lambda",  # arrival chance ~ abundance x lambda ("lambda") or abundance only ("abundance")
+  dispersal   = "DD",    # "SD" (all lambda = lambda_sd) or "DD" (lambda ~ Uniform(lambda_range))
   lambda_sd   = 0.8,     # SD value (median DD value in de Jager & Pos 2026)
+  lambda_range = c(0.6, 1.0),  # DD range, centred on lambda_sd (nearly neutral; plan v2)
   start       = "dejager",  # "dejager": species 1..n_trees in every cell; "max": every tree unique
-  lambda_init = "uniform",  # DD start only: "uniform", "low" (near 0.1) or "high" (near 0.9)
+  lambda_init = "mean",   # DD start species only: "mean" (all lambda_sd = 0.8, so no start species
+                          # has an edge advantage that stops it being forgotten; 07/12), "uniform",
+                          # "low" or "high" (bunched near either end of lambda_range; pilot only)
   mu          = 1,       # loss pattern: 1 random, 3 fractal, 5 clustered (eq. 2)
   k           = 100,     # generations between loss steps
   n_steps     = 19,      # number of loss steps (19 x 5% = 95%)
@@ -72,17 +83,28 @@ default_settings <- list(
 # Input:  a settings list (like default_settings)
 # Output: nothing if everything is fine; otherwise an error
 check_settings <- function(s) {
-  if (s$nu <= 0 || s$nu > 1) {
-    stop("nu must be above 0 and at most 1: with nu = 0 no new species ever ",
+  if (s$m <= 0 || s$m > 1) {
+    stop("m must be above 0 and at most 1: with m = 0 no pool species ever ",
          "arrive, so the starting community is never forgotten (no burn-in).")
+  }
+  if (s$theta <= 0) stop("theta must be above 0.")
+  if (s$pool_size < 1 || s$pool_size != round(s$pool_size)) {
+    stop("pool_size must be a whole number of at least 1.")
+  }
+  if (!s$pool_weight %in% c("lambda", "abundance")) {
+    stop("pool_weight must be \"lambda\" or \"abundance\".")
   }
   if (!s$dispersal %in% c("SD", "DD")) stop("dispersal must be \"SD\" or \"DD\".")
   if (!s$start %in% c("dejager", "max")) stop("start must be \"dejager\" or \"max\".")
-  if (!s$lambda_init %in% c("uniform", "low", "high")) {
-    stop("lambda_init must be \"uniform\", \"low\" or \"high\".")
+  if (!s$lambda_init %in% c("mean", "uniform", "low", "high")) {
+    stop("lambda_init must be \"mean\", \"uniform\", \"low\" or \"high\".")
   }
   if (s$n_side < 1 || s$n_trees < 1 || s$half_width < 0) {
     stop("n_side and n_trees must be at least 1, half_width at least 0.")
+  }
+  r <- s$lambda_range
+  if (length(r) != 2 || r[1] <= 0 || r[1] >= r[2] || s$lambda_sd < r[1] || s$lambda_sd > r[2]) {
+    stop("lambda_range must be two numbers 0 < lower < upper, containing lambda_sd.")
   }
   if (s$mu < 1) stop("mu must be at least 1 (de Jager & Pos 2026, eq. 2).")
   if (s$n_steps * s$step_pct >= 100) stop("n_steps x step_pct must stay below 100%.")
@@ -154,16 +176,59 @@ make_target_table <- function(n_side, offsets) {
 # ---------------------------------------------------------------------------
 
 # Dispersal values for n new species.
-# Input:  n, dispersal ("SD"/"DD"), lambda_sd (0.8), how ("uniform"/"low"/"high")
-# Output: n values in (0, 1]; "low"/"high" follow de Jager & Pos's sensitivity
-#         analysis: logit-normal with mean -1.5 or +1.5 and SD 1
-draw_lambda <- function(n, dispersal, lambda_sd = 0.8, how = "uniform") {
-  if (dispersal == "SD") return(rep(lambda_sd, n))
-  lam <- switch(how,
-                uniform = runif(n),
-                low     = plogis(rnorm(n, mean = -1.5, sd = 1)),
-                high    = plogis(rnorm(n, mean =  1.5, sd = 1)))
-  pmax(lam, 1e-6)   # runif can return exactly 0, which is not a valid lambda
+# Input:  n, dispersal ("SD"/"DD"), lambda_sd (0.8), how ("mean"/"uniform"/"low"/"high"),
+#         lambda_range (DD range, c(0.6, 1.0))
+# Output: SD: n copies of lambda_sd. DD: n values in lambda_range; "uniform" is
+#         spread evenly; "low"/"high" are bunched near the lower/upper end (de Jager
+#         & Pos's sensitivity analysis: logit-normal, mean -1.5 or +1.5, SD 1,
+#         rescaled into the range). Only the pilot uses "low"/"high". "mean" gives
+#         every species lambda_sd (used for the start species by default).
+draw_lambda <- function(n, dispersal, lambda_sd = 0.8, how = "uniform",
+                        lambda_range = c(0.6, 1.0)) {
+  if (dispersal == "SD" || how == "mean") return(rep(lambda_sd, n))
+  u <- switch(how,
+              uniform = runif(n),
+              low     = plogis(rnorm(n, mean = -1.5, sd = 1)),
+              high    = plogis(rnorm(n, mean =  1.5, sd = 1)))
+  lambda_range[1] + (lambda_range[2] - lambda_range[1]) * u
+}
+
+# Abundances in a neutral metacommunity of pool_size trees (Ewens sampling, the
+# "Chinese restaurant" rule; the same process as Part 2's coalescence, run forwards):
+# trees are added one at a time; tree i is a new species with probability
+# theta / (theta + i - 1), otherwise it copies the species of a random earlier tree.
+# Expected number of species: sum over i of theta / (theta + i - 1) (about 381 for
+# theta = 50 and 100,000 trees); about theta species have a single tree.
+# Input:  theta (50), pool_size (100000)
+# Output: integer vector of abundances, one per pool species (in order of appearance)
+make_pool_abundances <- function(theta, pool_size) {
+  i       <- seq_len(pool_size)
+  is_new  <- runif(pool_size) < theta / (theta + i - 1)        # always TRUE for tree 1
+  earlier <- floor(runif(pool_size) * (i - 1)) + 1             # a random earlier tree
+  species <- integer(pool_size)
+  n_sp    <- 0L
+  for (t in i) {
+    if (is_new[t]) {
+      n_sp <- n_sp + 1L
+      species[t] <- n_sp
+    } else {
+      species[t] <- species[earlier[t]]
+    }
+  }
+  tabulate(species, nbins = n_sp)
+}
+
+# The metacommunity pool: one row per pool species.
+# The abundances are drawn FIRST, so SD and DD runs with the same seed share them.
+# Input:  settings list, first_label (the first pool label, n_start + 1)
+# Output: data frame label, abundance, lambda, weight (arrival probabilities, sum 1)
+make_pool <- function(s, first_label) {
+  abundance <- make_pool_abundances(s$theta, s$pool_size)
+  n_pool    <- length(abundance)
+  lambda    <- draw_lambda(n_pool, s$dispersal, s$lambda_sd, "uniform", s$lambda_range)
+  w         <- if (s$pool_weight == "lambda") abundance * lambda else abundance
+  data.frame(label = first_label - 1L + seq_len(n_pool), abundance = abundance,
+             lambda = lambda, weight = w / sum(w))
 }
 
 # Builds the landscape at generation 0.
@@ -171,9 +236,9 @@ draw_lambda <- function(n, dispersal, lambda_sd = 0.8, how = "uniform") {
 # Output: the "state", a list with
 #   trees      n_cells x n_trees matrix of species labels (NA in destroyed cells)
 #   habitat    TRUE/FALSE for each cell
-#   lambda_of  lambda_of[label] = that species' dispersal value
-#   next_label the label the next new species will get
-#   first_new_label  labels >= this arrived after generation 0 (burn-in rule)
+#   lambda_of  lambda_of[label] = that species' dispersal value (start + pool species)
+#   pool       the metacommunity pool (from make_pool)
+#   first_new_label  labels >= this are pool species (burn-in rule)
 init_landscape <- function(s) {
   n_cells <- s$n_side^2
   if (s$start == "dejager") {
@@ -186,10 +251,11 @@ init_landscape <- function(s) {
     trees    <- matrix(seq_len(n_start), nrow = n_cells)
   }
   storage.mode(trees) <- "integer"
-  lambda_of <- numeric(n_start + 50000)    # room for ~50,000 immigrant species; grows if needed
-  lambda_of[seq_len(n_start)] <- draw_lambda(n_start, s$dispersal, s$lambda_sd, s$lambda_init)
+  pool <- make_pool(s, n_start + 1L)                      # drawn first (same pool for SD and DD)
+  lambda_of <- c(draw_lambda(n_start, s$dispersal, s$lambda_sd, s$lambda_init, s$lambda_range),
+                 pool$lambda)
   list(trees = trees, habitat = rep(TRUE, n_cells), lambda_of = lambda_of,
-       next_label = n_start + 1L, first_new_label = n_start + 1L)
+       pool = pool, first_new_label = n_start + 1L)
 }
 
 
@@ -198,21 +264,20 @@ init_landscape <- function(s) {
 # ---------------------------------------------------------------------------
 
 # Runs n_attempts birth attempts (design 6b). One attempt:
-#   - with probability nu: a new species replaces a random tree in a random
-#     habitat cell (immigration; never lost)
+#   - with probability m: a pool species (drawn with probability state$pool$weight)
+#     replaces a random tree in a random habitat cell (immigration)
 #   - otherwise: a random tree is the parent; its seed goes to a cell drawn from
 #     its kernel; if that cell is destroyed or off the grid the seed is lost,
 #     otherwise it replaces a random tree there
 # All the steps happen inside one loop on local copies, so the tree matrix is not
 # copied at every step. birth_step() below is this with n_attempts = 1.
-# Input:  state, nu, offsets, target_table, n_attempts, dispersal settings
+# Input:  state, m, offsets, target_table, n_attempts, dispersal ("SD"/"DD"), lambda_sd
 # Output: the updated state
-birth_attempts <- function(state, nu, offsets, target_table, n_attempts,
+birth_attempts <- function(state, m, offsets, target_table, n_attempts,
                            dispersal, lambda_sd = 0.8) {
   trees      <- state$trees
   habitat    <- state$habitat
   lambda_of  <- state$lambda_of
-  next_label <- state$next_label
   n_trees    <- ncol(trees)
   hab_cells  <- which(habitat)
   n_hab      <- length(hab_cells)
@@ -220,7 +285,11 @@ birth_attempts <- function(state, nu, offsets, target_table, n_attempts,
   n_moves    <- length(dist)
 
   # random numbers for all attempts drawn at once (faster than one at a time)
-  immigrant <- runif(n_attempts) < nu
+  immigrant <- runif(n_attempts) < m
+  pool      <- state$pool
+  arrivals  <- pool$label[sample.int(nrow(pool), sum(immigrant), replace = TRUE,
+                                     prob = pool$weight)]         # who arrives, in order
+  n_arrived <- 0L
   cell_a    <- hab_cells[sample.int(n_hab, n_attempts, replace = TRUE)]  # parent cell / immigrant cell
   slot_a    <- sample.int(n_trees, n_attempts, replace = TRUE)          # parent tree
   slot_b    <- sample.int(n_trees, n_attempts, replace = TRUE)          # tree that gets replaced
@@ -231,10 +300,8 @@ birth_attempts <- function(state, nu, offsets, target_table, n_attempts,
 
   for (a in seq_len(n_attempts)) {
     if (immigrant[a]) {
-      if (next_label > length(lambda_of)) lambda_of <- c(lambda_of, numeric(50000))
-      lambda_of[next_label] <- draw_lambda(1, dispersal, lambda_sd)
-      trees[cell_a[a], slot_b[a]] <- next_label
-      next_label <- next_label + 1L
+      n_arrived <- n_arrived + 1L
+      trees[cell_a[a], slot_b[a]] <- arrivals[n_arrived]
     } else {
       species <- trees[cell_a[a], slot_a[a]]
       if (dispersal == "SD") {
@@ -251,21 +318,19 @@ birth_attempts <- function(state, nu, offsets, target_table, n_attempts,
     }
   }
   state$trees <- trees
-  state$lambda_of <- lambda_of
-  state$next_label <- next_label
   state
 }
 
 # One birth attempt (for tests and for following the logic step by step).
-birth_step <- function(state, nu, offsets, target_table, dispersal, lambda_sd = 0.8) {
-  birth_attempts(state, nu, offsets, target_table, 1, dispersal, lambda_sd)
+birth_step <- function(state, m, offsets, target_table, dispersal, lambda_sd = 0.8) {
+  birth_attempts(state, m, offsets, target_table, 1, dispersal, lambda_sd)
 }
 
 # One generation = ceiling(trees alive / 2) attempts (as in Part 2). Seeds that
 # are lost still count as attempts.
-birth_generation <- function(state, nu, offsets, target_table, dispersal, lambda_sd = 0.8) {
+birth_generation <- function(state, m, offsets, target_table, dispersal, lambda_sd = 0.8) {
   n_alive <- sum(state$habitat) * ncol(state$trees)
-  birth_attempts(state, nu, offsets, target_table, ceiling(n_alive / 2), dispersal, lambda_sd)
+  birth_attempts(state, m, offsets, target_table, ceiling(n_alive / 2), dispersal, lambda_sd)
 }
 
 
@@ -323,8 +388,10 @@ destroy_cells <- function(state, cells) {
 # ---------------------------------------------------------------------------
 
 # Species in the whole landscape (habitat cells only).
+# as.vector() matters: unique() on a MATRIX returns its unique ROWS, so without it
+# the "richness" would be (distinct cells x 75) instead of the number of species.
 landscape_richness <- function(state) {
-  species_richness(state$trees[state$habitat, ])
+  species_richness(as.vector(state$trees[state$habitat, ]))
 }
 
 # Average number of species per habitat cell.
@@ -354,7 +421,8 @@ record_row <- function(state, generation, phase, n_cells) {
 
 # Every species alive now, with its dispersal value, number of trees and number
 # of cells it occupies (the species whose fates are followed after the burn-in).
-# Output: data frame with columns label, lambda, n_trees, n_cells
+# Output: data frame with columns label, lambda, n_trees, n_cells, pool_abundance
+#         (pool_abundance = the species' abundance in the pool; NA for start species)
 species_snapshot <- function(state) {
   t      <- state$trees
   hab    <- which(state$habitat)
@@ -364,7 +432,8 @@ species_snapshot <- function(state) {
   occ    <- table(unique(data.frame(cells, labels))$labels)
   lab    <- as.integer(names(ab))
   data.frame(label = lab, lambda = state$lambda_of[lab],
-             n_trees = as.integer(ab), n_cells = as.integer(occ[names(ab)]))
+             n_trees = as.integer(ab), n_cells = as.integer(occ[names(ab)]),
+             pool_abundance = state$pool$abundance[match(lab, state$pool$label)])
 }
 
 
@@ -383,9 +452,9 @@ run_burn_in <- function(state, s, offsets, target_table) {
   while (!start_forgotten(state)) {
     if (g >= s$max_gen) {
       stop(sprintf("The starting community was not forgotten within max_gen = %d generations ",
-                   s$max_gen), "(nu = ", s$nu, "). Increase max_gen or nu.")
+                   s$max_gen), "(m = ", s$m, "). Increase max_gen or m.")
     }
-    state <- birth_generation(state, s$nu, offsets, target_table, s$dispersal, s$lambda_sd)
+    state <- birth_generation(state, s$m, offsets, target_table, s$dispersal, s$lambda_sd)
     g <- g + 1
     if (g + 1 > length(rec)) rec <- c(rec, vector("list", 1000))
     rec[[g + 1]] <- record_row(state, g, "burn_in", n_cells)
@@ -400,7 +469,7 @@ run_burn_in <- function(state, s, offsets, target_table) {
 run_generations <- function(state, s, offsets, target_table, n, from_gen, phase) {
   rec <- vector("list", n)
   for (i in seq_len(n)) {
-    state <- birth_generation(state, s$nu, offsets, target_table, s$dispersal, s$lambda_sd)
+    state <- birth_generation(state, s$m, offsets, target_table, s$dispersal, s$lambda_sd)
     rec[[i]] <- record_row(state, from_gen + i, phase, s$n_side^2)
   }
   list(state = state, records = do.call(rbind, rec))
@@ -413,7 +482,9 @@ run_generations <- function(state, s, offsets, target_table, n, from_gen, phase)
 #   records  per-generation records from B + 1 to B + (n_steps + 1) * k,
 #   steps    one row per step: generation, cells and % lost, richness just before,
 #            immediately after, and k generations later (just before the next step),
-#   species  the species alive at B with their generation of extinction (NA = survived),
+#   species  the species alive at B with the generation they were FIRST absent from the
+#            landscape (extinct_gen; NA = never absent) and present_end (TRUE if present
+#            at the end: pool species can return by immigration),
 #   state    the final state)
 run_loss_phase <- function(state, B, s, offsets, target_table, order) {
   n_cells  <- s$n_side^2
@@ -429,10 +500,10 @@ run_loss_phase <- function(state, B, s, offsets, target_table, order) {
   lost_so_far <- 0
   for (i in seq_len(n_gen)) {
     g <- B + i
-    state <- birth_generation(state, s$nu, offsets, target_table, s$dispersal, s$lambda_sd)
+    state <- birth_generation(state, s$m, offsets, target_table, s$dispersal, s$lambda_sd)
 
     # which tracked species are gone now (record the first generation only)
-    present <- tabulate(state$trees[state$habitat, ], nbins = state$next_label)
+    present <- tabulate(state$trees[state$habitat, ], nbins = length(state$lambda_of))
     gone    <- is.na(tracked$extinct_gen) & present[tracked$label] == 0
     tracked$extinct_gen[gone] <- g
 
@@ -446,12 +517,14 @@ run_loss_phase <- function(state, B, s, offsets, target_table, order) {
       lost_so_far <- schedule[step]
       steps$richness_after[step]  <- landscape_richness(state)
       gone <- is.na(tracked$extinct_gen) &
-        tabulate(state$trees[state$habitat, ], nbins = state$next_label)[tracked$label] == 0
+        tabulate(state$trees[state$habitat, ], nbins = length(state$lambda_of))[tracked$label] == 0
       tracked$extinct_gen[gone] <- g      # killed directly by the loss
     }
     rec[[i]] <- record_row(state, g, "loss", n_cells)
   }
   steps$richness_end[s$n_steps] <- landscape_richness(state)
+  tracked$present_end <- tabulate(state$trees[state$habitat, ],
+                                  nbins = length(state$lambda_of))[tracked$label] > 0
   list(records = do.call(rbind, rec), steps = steps, species = tracked, state = state)
 }
 
@@ -462,7 +535,7 @@ run_loss_phase <- function(state, B, s, offsets, target_table, order) {
 
 # Builds the landscape, runs the burn-in and the loss phase, and returns everything.
 # Input:  settings (list; missing entries are taken from default_settings), seed
-# Output: list(settings, seed, burn_in, records, steps, species, loss_order, seconds)
+# Output: list(settings, seed, burn_in, records, steps, species, pool, loss_order, seconds)
 run_one <- function(settings = list(), seed = 1, verbose = TRUE) {
   s <- modifyList(default_settings, settings)
   check_settings(s)
@@ -487,6 +560,6 @@ run_one <- function(settings = list(), seed = 1, verbose = TRUE) {
 
   list(settings = s, seed = seed, burn_in = bi$burn_in,
        records = rbind(bi$records, lp$records), steps = lp$steps,
-       species = lp$species, loss_order = order,
+       species = lp$species, pool = state$pool, loss_order = order,
        seconds = c(burn_in = t_burn, total = secs))
 }
