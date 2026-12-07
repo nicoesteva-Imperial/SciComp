@@ -1309,3 +1309,128 @@ Figure: `images/part3_pilot2.png`. Scripts: `code/part3_pilot.R`, `code/part3_pi
 - **walltime lowered to 4 h** (still about 2.5× margin; a shorter request usually starts sooner).
 
 **HPC use: 0/100** (the pipeline will use 22).
+
+### 07/12: HPC runs submitted
+**Test job 120495 (1 job): PASS.**
+- Runs 1 and 21 saved in 32 s and 43 s on cx3-6-3.
+- The numbers are identical to the laptop (B = 410 / 193; 137 → 54 and 121 → 10 species), so runs reproduce across machines.
+
+**Main pipeline:** array **120653[]** (20 jobs, walltime 4 h each) and combine job **120654** (held until all 20 succeed). Submitted 07/12 with `bash code/part3_submit.sh`.
+
+**HPC use: 22 of 100 jobs** (1 test + 20 + 1 combine).
+
+## 12. Plan: analysis and figures (07/12, for my approval)
+**Rule:** every panel answers one part of the question.
+
+| Part of the question | Hypothesis | Panel |
+|---|---|---|
+| Q1. Does variation in dispersal change **how many** species are lost, under random, fractal and clustered loss? | H1 (DD > SD; wide > narrow), H3 (pattern) | a, b, c |
+| Q2. … and **how quickly**? | H4 (delayed loss, larger in DD) | d |
+| Q3. Within DD, do **short or long** dispersers survive better? | H2 | e, f |
+
+### 12a. Main figure (2 × 3 panels; main block only: m = 0.03, k = 100, 50 replicates)
+**Colours:** SD green, DD narrow blue, DD wide orange (as in the pilot figures).
+
+**a–c. Species remaining against habitat lost**, one panel per pattern (a random, b fractal, c clustered).
+- y = richness 100 generations after each step, as % of richness at B; x = % habitat lost (0–95).
+- Lines: mean of 50 replicates, with 95% CI bands.
+- The same y-axis in all three, so the patterns can be compared.
+- A light dotted line shows "% habitat remaining" (y = 100 − x) for reference.
+
+**d. How quickly: immediate vs delayed losses.**
+- For each scenario × pattern (9 bars, grouped by pattern), the **total species lost by 95%**, split into:
+  - **immediate:** Σ (richness just before − right after) over all steps;
+  - **delayed:** Σ (right after − 100 generations later), the extinction debt paid.
+- Shown as % of richness at B, mean ± 95% CI.
+- **Also reported in the text:** the habitat loss at which half the species are gone (L50), per scenario × pattern. "How quickly" along the loss gradient.
+
+**e. Who takes over: mean λ of the trees against % lost** (narrow and wide; line type = pattern).
+- Dashed line at 0.8, the SD value and the mean of both ranges.
+
+**f. Who survives: species persistence against λ** (narrow and wide).
+- Every species alive at B is "survived" if it was **never absent** until the end. Pool species that come back count as lost: they didn't persist.
+- x = the species' λ in 8 bins; y = the proportion that survived (± 95% CI). Lines per pattern.
+- Pooled over 50 replicates: about 6,000 species per scenario × pattern.
+- **Backed by logistic regressions,** per scenario × pattern:
+  1. `survived ~ λ`;
+  2. `survived ~ λ + log(trees at B) + log(pool abundance)`.
+
+  The odds ratio for λ is reported in the text. Model 2 asks whether λ matters *beyond* abundance (short dispersers are also more abundant at B).
+
+### 12b. Table 1 (for the Results text)
+Mean (95% CI) for each scenario × pattern:
+- richness at B;
+- % species remaining at 50% and at 95% loss;
+- L50;
+- the immediate and delayed shares;
+- mean λ at B and at 95%.
+
+**Paired differences:** SD − narrow and narrow − wide, paired by seed (same pool), mean (95% CI). Paired-by-seed differences are the cleanest test of Q1.
+
+### 12c. Supplementary figure (robustness)
+- **S1a, immigration:** % species remaining at 95% loss for m = 0.01, 0.03 and 0.1 (x), lines SD, narrow, wide.
+- **S1b, time between steps:** the same for k = 20, 100 and 500.
+- **The question it answers:** does the ranking SD > narrow > wide hold whatever m and k are? Panel d's delayed share against k also shows how quickly the debt is paid.
+- **Data:** the sensitivity blocks (20 replicates), with the main block providing m = 0.03, k = 100. Patterns pooled, with each pattern also given in a table.
+
+### 12d. Code
+| File | Does |
+|---|---|
+| `code/part3_analysis.R` | Reads `results/part3_summary.rda` (or the sandbox test summary) and builds the derived tables: remaining-curves, the immediate/delayed split, L50, mean λ, survival by λ bin, regressions, paired differences, Table 1. Saves `results/part3_analysis.rda` and `results/part3_table1.csv`, and prints the key numbers |
+| `code/part3_figure.R` | Main figure → `results/part3_figure.pdf` (+ a png copy in `notes/images/`); supplementary → `results/part3_figure_S1.pdf` |
+| **Checks** (built into the analysis, stopping with an error if broken) | % remaining = 100 at 0% loss; immediate + delayed = total change; survival proportions in [0, 1]; every run of the main block present (450) |
+
+**Order of work:**
+1. Write both scripts and test them on the 2-run sandbox summary (a smoke test: numbers, not CIs).
+2. When the HPC summary arrives: run them, look at the figure together, and adjust.
+3. Write the Results numbers into `Part3_Writeup_reference.md` section 3.
+
+**Not in the figure** (kept for the Discussion if needed): species per cell, top species share, spatial maps (`part3_simulation.png` can be a supplement).
+
+### 12e. Implemented (07/12): smoke test on the 2 sandbox runs
+- `code/part3_analysis.R` and `code/part3_figure.R` run on `sandbox/part3_hpc_test` and all checks pass.
+  - SD random: 137 → 54 species (39.4% remaining).
+  - DD wide random: 121 → 10 (8.3%).
+  - In both, immediate + delayed = 100 − remaining.
+- **Change from the plan: the baseline.** 100% = richness **just before the first loss step** (B + 100), not richness at B. The immediate and delayed losses then add up exactly to the total, and the chance turnover in the 100 generations before loss isn't counted as loss.
+- **Issue found for panel f** (decide when the real results arrive):
+  - Species turn over fast. About half the species alive at B are absent within 100 generations, *before any loss*: 73/142 SD, 72/121 DD wide. Only 2–6 per run are "never absent" until the end.
+  - So "survived = never absent since B" mostly measures neutral turnover.
+  - The analysis also saves `p_loss` (survival among species still unbroken at the start of loss) and `p_end` (present at the end, including by re-immigration). Note that re-immigration favours long λ, because the pool weights are abundance × λ.
+
+## 13. Main results (07/12; HPC 1,170/1,170 runs, 0 failed; `results/part3_analysis.rda`, `results/part3_table1.csv`)
+
+**Q1. How many species are lost?** DD loses more than SD, and wide loses more than narrow, under every pattern (H1 supported). The table gives % species remaining at 95% loss (mean of 50, with the 95% CI):
+
+| | random | fractal | clustered |
+|---|---|---|---|
+| SD | 33.0 (32.0–34.1) | 31.9 (30.8–33.0) | 30.6 (29.6–31.6) |
+| DD narrow | 23.0 (22.0–24.0) | 21.9 (20.8–22.9) | 21.4 (20.4–22.3) |
+| DD wide | 10.9 (10.1–11.7) | 10.9 (10.2–11.7) | 10.8 (10.0–11.7) |
+
+- **Paired by seed:** SD − narrow = 9.3–10.1 points; narrow − wide = 10.5–12.1 points. All CIs exclude 0.
+- **L50** (the habitat lost when half the species are gone; median): SD 87–90%, narrow 78–81%, wide 61–64%.
+- **Pattern (H3) matters little.** At 95% loss the patterns differ by 2.4 points or less. At 50% loss:
+  - clustered loss is slightly *worse* for SD and narrow (84 vs 88, 75 vs 79 remaining);
+  - but *better* for wide (64 vs 60).
+
+**Q2. How quickly?**
+- About half the species are lost immediately in every scenario (49–55%).
+- DD adds more *delayed* losses within k = 100: SD 17–20%, narrow 22–25%, wide 36–38%. That's a delayed share of 26–29%, 28–32% and 41–43% (H4 supported).
+- Paired difference narrow − wide in delayed losses: −12 to −15 points.
+
+**Q3. Short or long dispersers?** Short dispersers win (H2 supported).
+- **Mean λ of the trees:**
+  - narrow 0.726 at B → 0.653 at 95% loss;
+  - wide 0.494 → 0.265–0.280, where random loss gives the lowest value and clustered the highest.
+- **The 481 species never absent from B to the end** (1.3% of 36,495):
+  - narrow: median λ 0.61;
+  - wide: median λ 0.24 (maximum 0.32).
+- **Logistic regressions:** the odds ratio per +0.1 λ is 0.004–0.09; adjusted for trees at B and pool abundance it is 0.002–0.05.
+- **Panel f's 8 bins are too coarse:** all the survivors fall in the lowest bin. To be fixed (see the reply of 07/12).
+
+**Robustness (S1):** SD > narrow > wide holds at every m and k (% remaining at 95%, patterns pooled):
+- k changes it little: SD 33.8 / 31.9 / 30.7 for k = 20 / 100 / 500.
+- m matters more:
+  - at m = 0.01, SD 27.1, narrow 14.0, wide 7.8;
+  - at m = 0.1, SD 37.4, narrow 34.7, wide 19.5. SD and narrow converge under strong immigration.
