@@ -135,6 +135,30 @@ survival <- do.call(rbind, lapply(split(sp, list(sp$scenario, sp$pattern, sp$lam
 survival <- survival[order(survival$scenario, survival$pattern, survival$lambda_bin), ]
 rownames(survival) <- NULL
 
+# Panel d: survival by the species' lambda RANK in its run (1 = shortest disperser
+# among the species alive at B), ranks 1-20, patterns pooled. Survivors are almost
+# all among the ~10 shortest dispersers, which equal-width lambda bins cannot show.
+sp$rank <- ave(sp$lambda, sp$run_id, FUN = function(x) rank(x, ties.method = "first"))
+survival_rank <- do.call(rbind, lapply(split(sp[sp$rank <= 20, ], list(sp$scenario[sp$rank <= 20], sp$rank[sp$rank <= 20]),
+                                             drop = TRUE), function(d)
+  data.frame(scenario = d$scenario[1], rank = d$rank[1], t(prop_ci(d$survived)), median_lambda = median(d$lambda))))
+survival_rank <- survival_rank[order(survival_rank$scenario, survival_rank$rank), ]
+rownames(survival_rank) <- NULL
+
+# Panel e: present at the END (re-arrival by immigration allowed) against lambda,
+# 12 equal bins over each scenario's range, patterns pooled
+present_end_curve <- do.call(rbind, lapply(c("DD_narrow", "DD_wide"), function(s) {
+  d <- sp[sp$scenario == s, ]
+  if (!nrow(d)) return(NULL)
+  rng <- if (s == "DD_narrow") c(0.6, 1.0) else c(0.2, 1.4)
+  brk <- seq(rng[1], rng[2], length.out = 13)
+  bin <- cut(d$lambda, brk, include.lowest = TRUE, labels = FALSE)
+  mids <- (brk[-1] + brk[-13]) / 2
+  do.call(rbind, lapply(sort(unique(bin)), function(i)
+    data.frame(scenario = s, lambda_mid = mids[i], t(prop_ci(d$present_end[bin == i])))))
+}))
+rownames(present_end_curve) <- NULL
+
 # Logistic regressions: odds ratio for +0.1 in lambda, without and with abundance
 regressions <- do.call(rbind, lapply(split(sp, list(sp$scenario, sp$pattern), drop = TRUE), function(d) {
   fit1 <- tryCatch(glm(survived ~ lambda, binomial, d), error = function(e) NULL)
@@ -215,7 +239,7 @@ if (nrow(main_run) != n_main) {
 # Save and print
 # ---------------------------------------------------------------------------
 out_dir <- in_dir
-save(per_run, curves, split_loss, lambda_curve, survival, regressions, paired_diff, table1, sens, sens_delayed,
+save(per_run, curves, split_loss, lambda_curve, survival, survival_rank, present_end_curve, regressions, paired_diff, table1, sens, sens_delayed,
      file = file.path(out_dir, "part3_analysis.rda"))
 write.csv(table1, file.path(out_dir, "part3_table1.csv"), row.names = FALSE)
 

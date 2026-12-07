@@ -1,10 +1,10 @@
 # Part 3 main runs: FIGURES (design notes section 12, 07/12)
 #
 # Reads part3_analysis.rda (code/part3_analysis.R) and draws:
-#   main figure (2 x 3): a-c % species remaining vs % habitat lost (random, fractal, clustered)
-#                        d   immediate vs delayed losses by 95%
-#                        e   mean lambda of the trees vs % lost (DD)
-#                        f   proportion of species surviving vs their lambda (DD)
+#   main figure: a   % species remaining vs % habitat lost (all 3 patterns, line type)
+#                b   immediate vs delayed losses by 95%
+#                c   mean lambda of the trees vs % lost (DD)
+#                d   never absent vs lambda rank; e present at the end vs lambda (DD)
 #   supplementary S1:    % species remaining at 95% loss vs m and vs k
 #
 #   Rscript code/part3_figure.R                          # results/ -> results/part3_figure.pdf, _S1.pdf
@@ -38,30 +38,29 @@ ribbon <- function(x, lo, hi, col) {
 panel_title <- function(txt) title(main = txt, adj = 0, cex.main = 1, font.main = 2, line = 0.8)
 
 draw_main <- function() {
-  par(mfrow = c(2, 3), mar = c(4.4, 4.6, 2.6, 1), mgp = c(2.6, 0.7, 0), las = 1, cex.axis = 0.9)
+  layout(matrix(c(1, 1, 2, 3, 4, 5), 2, byrow = TRUE))
+  par(mar = c(4.4, 4.6, 2.6, 1), mgp = c(2.6, 0.7, 0), las = 1, cex.axis = 0.9)
 
-  # a-c: how many species are lost
-  for (j in seq_along(patterns)) {
-    p <- patterns[j]
-    plot(NA, xlim = c(0, 95), ylim = c(0, 105), xaxs = "i", xlab = "habitat lost (%)",
-         ylab = "species remaining (% of before loss)")
-    abline(a = 100, b = -1, lty = 3, col = "grey55")
-    if (j == 1) text(40, 63, "% habitat\nremaining", col = "grey45", cex = 0.75, adj = 0)
-    for (s in names(cols)) {
-      d <- curves[curves$scenario == s & curves$pattern == p, ]
-      if (!nrow(d)) next
-      ribbon(d$pct_lost, d$lo, d$hi, cols[s]); lines(d$pct_lost, d$mean, col = cols[s], lwd = 2.2)
-    }
-    panel_title(sprintf("%s. %s loss (mu = %d)", letters[j], tools::toTitleCase(p), mu_of[p]))
-    if (j == 1) legend("bottomleft", legend = labels, col = cols, lwd = 2.2, bty = "n", cex = 0.85)
+  # a: how many species are lost (colour = dispersal scenario, line type = loss pattern)
+  plot(NA, xlim = c(0, 95), ylim = c(0, 102), xaxs = "i", xlab = "habitat lost (%)",
+       ylab = "species remaining (% of before loss)")
+  abline(a = 100, b = -1, lty = 3, col = "grey55")
+  text(52, 36, "% habitat remaining", col = "grey45", cex = 0.8, srt = -33)
+  for (s in names(cols)) for (p in patterns) {
+    d <- curves[curves$scenario == s & curves$pattern == p, ]
+    if (!nrow(d)) next
+    ribbon(d$pct_lost, d$lo, d$hi, cols[s]); lines(d$pct_lost, d$mean, col = cols[s], lwd = 2, lty = ltys[p])
   }
+  legend("bottomleft", legend = labels, col = cols, lwd = 2.2, bty = "n", cex = 0.85, title = "dispersal")
+  legend(x = 22, y = 22, legend = sprintf("%s (mu = %d)", patterns, mu_of[patterns]), lty = ltys, lwd = 2,
+         bty = "n", cex = 0.85, title = "loss pattern")
+  panel_title("a. How many: species remaining as habitat is lost")
 
-  # d: how quickly: immediate vs delayed losses by 95%
+  # b: how quickly: immediate vs delayed losses by 95%
   sl  <- split_loss[order(match(split_loss$pattern, patterns), match(split_loss$scenario, names(cols))), ]
-  gap <- rep(c(0, 0, 0), length.out = nrow(sl)) + (match(sl$pattern, patterns) - 1) * 0.8
-  x   <- seq_len(nrow(sl)) + gap
+  x   <- seq_len(nrow(sl)) + (match(sl$pattern, patterns) - 1) * 0.8
   top <- max(c(sl$total_hi, sl$total), na.rm = TRUE)
-  plot(NA, xlim = c(0.4, max(x) + 0.6), ylim = c(0, 1.08 * max(100, top)), xaxt = "n", xlab = "",
+  plot(NA, xlim = c(0.4, max(x) + 0.6), ylim = c(0, 1.12 * max(100, top)), xaxt = "n", xlab = "",
        ylab = "species lost by 95% habitat loss (%)")
   for (i in seq_len(nrow(sl))) {
     col <- cols[as.character(sl$scenario[i])]
@@ -73,9 +72,9 @@ draw_main <- function() {
   axis(1, at = centres, labels = names(centres), tick = FALSE)
   legend("topleft", bty = "n", cex = 0.85, fill = c("grey30", alpha("grey30", 0.35)), border = c(NA, "grey30"),
          legend = c("immediate (at the step)", "delayed (within k = 100 gens)"))
-  panel_title("d. How quickly: immediate vs delayed")
+  panel_title("b. How quickly: immediate vs delayed")
 
-  # e: who takes over: mean lambda of the trees
+  # c: who takes over: mean lambda of the trees
   plot(NA, xlim = c(0, 95), ylim = c(0.2, 1.0), xaxs = "i", xlab = "habitat lost (%)",
        ylab = expression("mean " * lambda * " of the trees (cells)"))
   abline(h = 0.8, lty = 2, col = "grey55"); text(94, 0.83, "SD = range mean = 0.8", adj = 1, cex = 0.75, col = "grey45")
@@ -84,24 +83,37 @@ draw_main <- function() {
     if (!nrow(d)) next
     ribbon(d$x, d$lo, d$hi, cols[s]); lines(d$x, d$mean, col = cols[s], lwd = 2, lty = ltys[p])
   }
-  legend("bottomleft", bty = "n", cex = 0.85, lty = ltys, lwd = 2, legend = names(ltys), title = "loss pattern")
-  panel_title("e. Who takes over: mean dispersal")
+  panel_title("c. Who takes over: mean dispersal")
 
-  # f: who survives: proportion of species never absent from B to the end, by lambda
-  sv <- survival
-  plot(NA, xlim = c(0.2, 1.4), ylim = c(0, max(0.05, 1.1 * max(sv$hi, sv$p, na.rm = TRUE))),
-       xlab = expression("species' " * lambda * " (cells)"), ylab = "proportion of species surviving")
-  for (s in c("DD_narrow", "DD_wide")) for (p in patterns) {
-    d <- sv[sv$scenario == s & sv$pattern == p, ]
+  # d: who survives: never absent from B to the end, by lambda rank in the run (patterns pooled)
+  sr <- survival_rank
+  plot(NA, xlim = c(1, 20), ylim = c(0, max(0.05, 1.05 * max(sr$hi, na.rm = TRUE))),
+       xlab = expression("species' " * lambda * " rank in its run (1 = shortest disperser)"),
+       ylab = "proportion never absent (B to end)")
+  for (s in c("DD_narrow", "DD_wide")) {
+    d <- sr[sr$scenario == s, ]
     if (!nrow(d)) next
-    ribbon(d$lambda_bin, d$lo, d$hi, cols[s])
-    lines(d$lambda_bin, d$p, col = cols[s], lwd = 2, lty = ltys[p]); points(d$lambda_bin, d$p, col = cols[s], pch = 16, cex = 0.7)
+    ribbon(d$rank, d$lo, d$hi, cols[s]); lines(d$rank, d$p, col = cols[s], lwd = 2, type = "o", pch = 16, cex = 0.6)
   }
-  panel_title("f. Who survives: by dispersal distance")
+  med1 <- sapply(c("DD_narrow", "DD_wide"), function(s) sr$median_lambda[sr$scenario == s & sr$rank == 1])
+  legend("topright", bty = "n", cex = 0.8, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
+         legend = sprintf("%s (rank 1: median lambda %.2f)", c("narrow", "wide"), unlist(med1)))
+  panel_title("d. Who survives: the shortest dispersers")
+
+  # e: present at the end (re-arrival by immigration allowed), by lambda (patterns pooled)
+  pe <- present_end_curve
+  plot(NA, xlim = c(0.2, 1.4), ylim = c(0, max(0.05, 1.1 * max(pe$hi, na.rm = TRUE))),
+       xlab = expression("species' " * lambda * " (cells)"), ylab = "proportion present at the end")
+  for (s in c("DD_narrow", "DD_wide")) {
+    d <- pe[pe$scenario == s, ]
+    if (!nrow(d)) next
+    ribbon(d$lambda_mid, d$lo, d$hi, cols[s]); lines(d$lambda_mid, d$p, col = cols[s], lwd = 2, type = "o", pch = 16, cex = 0.6)
+  }
+  panel_title("e. Present at the end (incl. returns)")
 }
 
-pdf(main_pdf, width = 13, height = 8.2); draw_main(); invisible(dev.off())
-png(main_png, width = 2600, height = 1640, res = 200); draw_main(); invisible(dev.off())
+pdf(main_pdf, width = 14, height = 8.4); draw_main(); invisible(dev.off())
+png(main_png, width = 2800, height = 1680, res = 200); draw_main(); invisible(dev.off())
 
 
 # ---------------------------------------------------------------------------

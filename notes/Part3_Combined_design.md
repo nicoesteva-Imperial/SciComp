@@ -1434,3 +1434,16 @@ Mean (95% CI) for each scenario × pattern:
 - m matters more:
   - at m = 0.01, SD 27.1, narrow 14.0, wide 7.8;
   - at m = 0.1, SD 37.4, narrow 34.7, wide 19.5. SD and narrow converge under strong immigration.
+
+### 13a. Figure fixes (07/12)
+The main figure now has 5 panels:
+- **a:** % remaining, with all 9 scenario × pattern lines in one wide panel. The pattern lines nearly overlap, which itself shows H3 is weak.
+- **b:** immediate vs delayed losses.
+- **c:** mean λ of the trees.
+- **d:** proportion never absent against the species' **λ rank in its run** (1 = shortest disperser among the species alive at B), patterns pooled.
+  - Rank 1: 39% (narrow) and 27% (wide) survive. Ranks 2–5: 14–30%.
+  - Past rank 10: about 0 in wide; narrow stays at about 0.3% in total past rank 10, with a few at ranks 13 and 18.
+  - Equal-width λ bins hid this.
+- **e:** present at the end (returns by immigration allowed) against λ in 12 bins.
+  - Highest at the shortest λ (29% wide, 33% narrow).
+  - Then flat at about 6–10% (wide) and 16–23% (narrow), rising slightly at long λ.
