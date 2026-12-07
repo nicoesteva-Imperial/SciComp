@@ -445,3 +445,86 @@ Finished in 49.1 s. Saved results/part2_neutral_model.pdf
 - wrote the plan, the model, the tests, the pilot script and the flowchart from my decisions.
 
 Useful prompts: "is there any benefit for doing birth first"; "if you can find some literature that uses a realistic value please find it and cite it"; "would sweeping change the initial question we posed?".
+
+### 2026-12-04 – Part 3: the burn-in problem, my question narrowed, and immigration from a pool *(draft: rewrite in my own words)*
+**The pilot failed, and the reason was selection, not computing.**
+- Pilot row 3 (DD, λ ~ U(0, 1), ν = 0.001) never forgot its start within 20,000 generations.
+- A diagnostic showed **one start species (λ = 0.34) holding 62% of the forest**, with mean λ falling to 0.31.
+- SD did finish: B = 13,207 generations. The run took 60,458 s of wall-clock time only because my laptop slept overnight. **Lesson:** keep the laptop awake for long local runs, or use the HPC.
+- **Bug (Claude Code's error):** richness was counted on a matrix, so `unique()` counted rows, not species. Fixed with `as.vector()` plus 2 new tests. The tests had only passed because every cell was identical at generation 0.
+
+**A smaller world didn't fix it.**
+- 10 × 10 cells × 30 or 50 trees: SD forgot its start in 5,400–14,000 generations.
+- 4 of 6 DD runs still didn't, and one species held 76–98% of trees.
+- **Why:** in a closed world, shorter dispersal always wins, even with no habitat lost. λ = 0.6 lands 89% of its seeds on the grid vs 79% for λ = 1.0. With N·s ≈ 5,000 × 0.03 ≈ 150 ≫ 1, even a 3% advantage takes over.
+
+**My question, narrowed** (restated in the design log):
+- DD now has the **same mean λ as SD (0.8)**, so only the *variation* differs: narrow U(0.6, 1.0) and wide U(0.2, 1.4).
+- With the old U(0, 1), DD wasted 13% of seeds at 30% loss vs SD's 23%, just because its average was lower. I couldn't have told average from variation.
+- I also split the question into a **community** part (how many, how quickly) and a **species** part (do short or long dispersers survive?).
+
+**Decisions:**
+- **Closed edges, no torus:** a reserve surrounded by unsuitable land.
+- **10 × 10 × 50 trees.**
+- **HPC budget:** at most 100 jobs × 12 h for all of Part 3, so one job runs many simulations.
+
+**Immigration from a regional pool (plan v4).**
+- Narrowing the range to 0.6–1.0 still gave monodominance (83%, winner λ = 0.60).
+- I considered a dispersal–fecundity trade-off (plan v3) but put it on hold and tested immigration instead.
+
+| m | top species at B | % species left at 95% loss (SD / narrow / wide) | extinction debt |
+|---|---|---|---|
+| 0.01 | 6–27% | 18 / 10 / 5 | visible (5–6 species per step) |
+| 0.1 | 1–2% | 25 / 19 / 10 | rescued by immigrants |
+| 0.03 | 3–10% | 18 / 11 / 5 | visible in DD (2.5–3% per step) |
+
+- **I chose m = 0.03:** no takeover, a fair SD vs narrow baseline (355 vs 340 species), and the debt still visible.
+- **The pool is a neutral metacommunity:** θ = 50 and 100,000 trees, about 381 species. Arrival chance ∝ pool abundance × λ, and local ν was dropped. θ took me a while; the "tap" picture helped: θ/2 = 25 new species per generation, each lasting about 15 generations ≈ 380 species.
+- **Implemented with 81 tests.** For example, 200 pools of 1,000 trees gave 152.5 species vs the theory's 152.7.
+- **A full-model check showed one more failure:** a DD wide run where a start species (λ = 0.31) still held 28% of trees after 20,000 generations.
+
+**Reflection.** Twice today my model collapsed to one species. Each time the numbers (seed landing shares, N·s) showed *why* before I changed anything. The key insight: the closed edges give short dispersers an advantage before any habitat is lost. Every fix had to keep my question about *variation* intact.
+
+**AI use.** I made the decisions: narrow and wide ranges with equal means, closed edges, immigration instead of the trade-off, the neutral pool, m = 0.03. Claude Code ran the tests, did the seed-landing calculations, explained θ, implemented plan v4 and its tests, and found and fixed its own richness bug.
+Useful prompts:
+- "are we just testing the same dispersal abilities?"
+- "develop more on 4?"
+- "explain what theta is"
+
+### 2026-12-07 – Part 3: start fix, pilot 2, HPC runs and the results *(draft: rewrite in my own words)*
+**Start fix.** In DD, all 50 start species now get λ = 0.8 (`lambda_init = "mean"`).
+- **The start is a computational device.** Each founder begins with 100 trees in every cell, so a founder with an extreme short λ became a permanent dominant. That was a priority effect created by the start, not by the question.
+- **Re-check:** every run forgot its start in 218–421 generations (before: 2,353–9,677, and one failure), and the top species held 7–15% of trees.
+
+**Pilot 2 (90 local runs, 0 burn-in failures).**
+- **Part A, starts:** "mean", "uniform", "low", "high" and "max" starts reach the same community after B. Mean λ differs by ≤ 0.008 (narrow settles at 0.72, wide at 0.47). Richness differs by about 2 SE or less.
+- **Part B, debt timing:** 87% of the debt is paid within 100 generations (half-life 7–21), so **I kept k = 100**.
+
+**HPC (22 of my 100 jobs).**
+- **Design:** 1,170 runs in 5 blocks: main (m = 0.03, k = 100, 50 replicates) and sensitivity m = 0.01 / 0.1 and k = 20 / 500 (20 replicates each). Paired seeds mean SD, narrow and wide share the same pool.
+- **Jobs:** a test job (identical numbers to my laptop), then a 20-job array (about 1.5 h each, 4 h walltime) and a combine job.
+- **Result: 1,170 of 1,170 runs, 0 failed.**
+- I first ran the submit script from `~` instead of `~/SciComp`, and my terminal froze when the laptop slept. Neither affected the jobs.
+
+**Results** (main block, mean of 50 runs; full checklist in `notes/Part3_Writeup_reference.md`, section 3a):
+- **How many:** at 95% habitat loss, 31–33% of species remain in SD, 21–23% in narrow DD and 11% in wide DD. Paired by seed, each difference is about 10 points, and every CI excludes 0.
+- **How quickly:** about half the species are lost immediately at the steps in all three scenarios. The delayed losses within 100 generations are 17–20% (SD), 22–25% (narrow) and 36–38% (wide).
+- **Short vs long:**
+  - mean λ falls from 0.49 to 0.27 in wide (0.73 → 0.65 in narrow);
+  - the few species never absent from B to the end (481 of 36,495) are the shortest dispersers in their run (rank 1: 27–39% survive; past rank 10: almost none);
+  - the effect holds after adjusting for abundance.
+- **Pattern barely matters** (≤ 2.4 points at 95%). For SD and narrow, clustered loss was even slightly worse at 50%, against my hypothesis H3.
+- **Robustness:** SD > narrow > wide at every m and k. Immigration matters more than the pace of loss.
+
+**Figure decisions:**
+- Panels a–c became one panel, because the patterns overlap (that is itself the H3 result).
+- Survival is plotted against λ **rank**, because equal-width λ bins hid that only the ~10 shortest dispersers survive.
+- Immediate and delayed losses are shown side by side, not stacked. A log scale would have made the stacked bars unreadable.
+
+**Reflection.** I planned the figure around the question before seeing the results, which made the analysis quick. I then changed three panels once the data showed what mattered. The surprise was how strongly the survivors are the extreme short dispersers. The other surprise was that the loss pattern hardly mattered in a world this small.
+
+**AI use.** I decided the start fix, k = 100, the run design, the figure plan and the changes after seeing the results. Claude Code ran the pilots, wrote the HPC pipeline (on the Part 1 template), the analysis and figure scripts, and the results checklist. I ran every HPC command myself.
+Useful prompts:
+- "the figures should serve to answer the question"
+- "Does this make biological/ecological sense?"
+- "can we also log b so we can see the differences a bit clearer?"
