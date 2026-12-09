@@ -180,7 +180,9 @@ Main block: m = 0.03, k = 100, 50 replicates per scenario × pattern (450 runs).
 | `images/part3_loss_patterns.png` | Random, fractal, clustered loss | Methods |
 | `images/part3_seed_kernel.png` | Kernels for λ 0.6 and 1.0; edge and hole losses | Methods |
 | `images/part3_results.png` (`results/part3_figure.pdf`) | a % remaining; b immediate vs delayed; c mean λ; d survival by λ rank; e present at end | **Results (main figure)** |
-| `results/part3_figure_S1.pdf` | % remaining at 95% vs m and vs k | Supplement |
+| `results/part3_figure_vertical.png` (7.2 × 10 in, 300 dpi) | The same 5 panels in a portrait layout (a / b c / d e) | **Results: use this in the document** |
+| `results/part3_panels/part3_panel_[a-e].png` (300 dpi) | Each panel on its own | If the panels are placed separately |
+| `results/part3_figure_S1.pdf` / `.png` | % remaining at 95% vs m and vs k | Supplement |
 
 ---
 
