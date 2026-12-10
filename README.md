@@ -446,7 +446,7 @@ Finished in 49.1 s. Saved results/part2_neutral_model.pdf
 
 Useful prompts: "is there any benefit for doing birth first"; "if you can find some literature that uses a realistic value please find it and cite it"; "would sweeping change the initial question we posed?".
 
-### 2026-12-04 – Part 3: the burn-in problem, my question narrowed, and immigration from a pool *(draft: rewrite in my own words)*
+### 2026-12-04 – Part 3: the burn-in problem, my question narrowed, and immigration from a pool 
 **The pilot failed, and the reason was selection, not computing.**
 - Pilot row 3 (DD, λ ~ U(0, 1), ν = 0.001) never forgot its start within 20,000 generations.
 - A diagnostic showed **one start species (λ = 0.34) holding 62% of the forest**, with mean λ falling to 0.31.
@@ -491,7 +491,7 @@ Useful prompts:
 - "develop more on 4?"
 - "explain what theta is"
 
-### 2026-12-07 – Part 3: start fix, pilot 2, HPC runs and the results *(draft: rewrite in my own words)*
+### 2026-12-07 – Part 3: start fix, pilot 2, HPC runs and the results 
 **Start fix.** In DD, all 50 start species now get λ = 0.8 (`lambda_init = "mean"`).
 - **The start is a computational device.** Each founder begins with 100 trees in every cell, so a founder with an extreme short λ became a permanent dominant. That was a priority effect created by the start, not by the question.
 - **Re-check:** every run forgot its start in 218–421 generations (before: 2,353–9,677, and one failure), and the top species held 7–15% of trees.
@@ -506,7 +506,7 @@ Useful prompts:
 - **Result: 1,170 of 1,170 runs, 0 failed.**
 - I first ran the submit script from `~` instead of `~/SciComp`, and my terminal froze when the laptop slept. Neither affected the jobs.
 
-**Results** (main block, mean of 50 runs; full checklist in `notes/Part3_Writeup_reference.md`, section 3a):
+**Results** (main block, mean of 50 runs; full checklist in `notes/Part3_Writeup_reference.md`:
 - **How many:** at 95% habitat loss, 31–33% of species remain in SD, 21–23% in narrow DD and 11% in wide DD. Paired by seed, each difference is about 10 points, and every CI excludes 0.
 - **How quickly:** about half the species are lost immediately at the steps in all three scenarios. The delayed losses within 100 generations are 17–20% (SD), 22–25% (narrow) and 36–38% (wide).
 - **Short vs long:**
@@ -525,6 +525,60 @@ Useful prompts:
 
 **AI use.** I decided the start fix, k = 100, the run design, the figure plan and the changes after seeing the results. Claude Code ran the pilots, wrote the HPC pipeline (on the Part 1 template), the analysis and figure scripts, and the results checklist. I ran every HPC command myself.
 Useful prompts:
-- "the figures should serve to answer the question"
-- "Does this make biological/ecological sense?"
+
 - "can we also log b so we can see the differences a bit clearer?"
+
+### 2026-12-08 – Part 3 write-up: planning the Methods *
+**Word budget.** Part 3 is 1,000 words including captions (references excluded). My write-up reference sheet planned ~200 / 300 / 250 / 250 for Introduction / Methods / Results / Discussion.
+
+**Methods (~300 words).** Five short parts: model, scenarios, habitat loss, responses, computing. To fit:
+- **one reason per choice**, tied to biology or computation (the brief asks for both);
+- **parameter values moved into the conceptual diagram** instead of the text;
+- **left out:** the 11 × 11 window detail, the pool-building rule, the start λ and max_gen (diagram labels or not needed).
+
+**Pilots as the iterative path.** The two pilot sentences (m chosen after pilot 1's takeover, k = 100 from pilot 2's debt timing) show "findings from one simulation to help plan the next", which the brief rewards.
+
+**AI use.** Helped coagulate all of the methods that have occured as detailed within this diaryu and all of the choices and why they were made, as I forgit a good amount of the trials that were run since they were so many. It also helped me cut down to 300 words for that section. 
+
+### 2026-12-09 – Part 3 write-up: all sections, conceptual diagram, figure titles 
+**Rules I set for the write-up.**
+- **No first person** anywhere in the report.
+- **Results text dropped.** The brief says "It is not necessary to write additional text outside the figure and caption", so Fig. 2's panel titles state each finding and its caption gives the numbers. This saved ~130 words for the Discussion.
+
+**Word budget now:** Fig. 1 caption 19, Fig. 2 caption ~147, no Results text, Discussion ~350.
+
+**Methods.**
+- **Kernel equation:** written as P_j ∝ e^(−d_j/λ) plus "normalised over the 11 × 11 window, including destroyed and off-grid cells". The full normalised fraction is what the code does (`kernel_probs`), but the short form says the same thing in fewer words.
+- **Rephrased** the pilot, responses and computing sentences.
+
+**Introduction (214 → 160 words with references).**
+- Corrected the extinction-debt definition to "species still present but committed to extinction" (Kuussaari *et al.*, 2009).
+- Rewrote the gap sentence: de Jager and Pos (2026) removed habitat in a single event, so whether DD losses are immediate or a delayed debt was unknown. It now leads straight into Fig. 2b.
+
+**Conceptual diagram (Fig. 1), new script `code/part3_concept.R`.**
+- **Panel a, the model:** landscape and one cell, the birth / immigration / lost-seed rule, kernels for λ = 0.2 / 0.8 / 1.4, the three loss patterns.
+- **Panel b, the workflow:** pilot 1 → m → pilot 2 → k → HPC → responses → answer.
+- **Drawn with the model's own functions** (`kernel_probs`, `loss_order`), so the pictures match the simulation.
+- **Loss maps use seed 1:** out of 15 seeds compared, it gives typical clumping for each μ. The first seed made fractal look more clumped than clustered.
+- **Two versions:** landscape and portrait. I'm using the portrait one.
+
+**Fig. 2.**
+- **Two-line panel titles:** a question in bold ("How many? / How quickly? / Who takes over? / Who persists? / Who is present at the end?") with the finding underneath. Titles don't count as words.
+- **Panel c legend** moved to the empty band between the narrow and wide lines; in the portrait version it was covering the narrow-DD line.
+- **Caption rewritten** around results, including numbers for d–e.
+
+**Discussion.** Restructured around:
+1. **Why narrow and wide DD differ.** Same mean λ, but very different gaps in seed loss between short and long dispersers. A deterministic calculation with the model's functions gave the share of seeds lost:
+   - **intact grid:** 11% (λ 0.6) vs 21% (λ 1.0), a 10-point gap, against 0.3% vs 27% for λ 0.2 vs 1.4, a 27-point gap;
+   - **at 50% loss:** the gaps widen to 17 and 59 points.
+   So narrow DD stays nearly neutral, while in wide DD the shortest dispersers exclude the rest.
+2. **Why the loss pattern barely matters.** Random loss wastes more seeds (48% vs 35% at λ 0.8, 50% loss), yet clustered loss was slightly worse for SD and narrow DD. My explanation: two opposing effects. Clustered loss removes whole blocks of species' ranges; random loss wastes seeds. Untested, so worded as "likely".
+
+**Fixes.** Two stale comments in `part3_model.R` said 75 trees per cell; the model uses `n_trees` = 50.
+
+**Reflection.** Cutting the Results text and letting the figure carry the findings made the word limit manageable. The seed-loss calculation turned the narrow-vs-wide argument from a hand-wave into numbers.
+
+**AI use.** I decided the structure, dropped the Results text, chose the title style, the portrait layout and the Discussion structure. Claude Code wrote `part3_concept.R`, changed the figure titles and legend, and ran the seed-loss calculation. Useful prompts:
+- "is it worth including the large one?"
+- "result section isn't absolutely necessary according to the assignment… can we add them to the caption of fig 2?"
+- "it is important to explain why DD narrow vs wide differ logically and ecologically within our proposed system"
