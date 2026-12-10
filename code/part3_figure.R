@@ -35,7 +35,12 @@ ribbon <- function(x, lo, hi, col) {
   ok <- !is.na(lo) & !is.na(hi)
   if (sum(ok) >= 2) polygon(c(x[ok], rev(x[ok])), c(lo[ok], rev(hi[ok])), col = alpha(col, 0.18), border = NA)
 }
-panel_title <- function(txt) title(main = txt, adj = 0, cex.main = 1, font.main = 2, line = 0.8)
+# Two-line panel title: the part of the question (bold) and the finding (plain, below)
+# (with no finding, as in S1, the question sits on the lower line)
+panel_title <- function(question, finding = NULL) {
+  title(main = question, adj = 0, cex.main = 1, font.main = 2, line = if (is.null(finding)) 0.8 else 2.0)
+  if (!is.null(finding)) mtext(finding, side = 3, adj = 0, line = 0.6, cex = 0.82 * par("cex"))
+}
 
 # One function per panel, so the same panels can be drawn in any layout
 panel_a <- function() {
@@ -55,7 +60,8 @@ panel_a <- function() {
   legend("bottomleft", bty = "n", cex = 0.8, lwd = 2, seg.len = 2.5,
          legend = c(labels, sprintf("%s loss (mu = %d)", patterns, mu_of[patterns])),
          col = c(cols, rep("grey25", 3)), lty = c(1, 1, 1, ltys))
-  panel_title("a. How many: species remaining as habitat is lost")
+  panel_title("a. How many species are lost?",
+              "DD loses more species than SD, and wide DD the most; the loss pattern (line type) matters little")
 }
 
 panel_b <- function() {
@@ -77,7 +83,8 @@ panel_b <- function() {
   axis(1, at = centres, labels = names(centres), tick = FALSE)
   legend("topleft", bty = "n", cex = 0.8, fill = c("grey30", alpha("grey30", 0.35)), border = c(NA, "grey30"),
          legend = c("immediate (at the step)", "delayed (within k = 100 gens)"))
-  panel_title("b. How quickly: immediate vs delayed")
+  panel_title("b. How quickly?",
+              "Half are lost at once; DD adds more extinction debt")
 }
 
 panel_c <- function() {
@@ -90,9 +97,11 @@ panel_c <- function() {
     if (!nrow(d)) next
     ribbon(d$x, d$lo, d$hi, cols[s]); lines(d$x, d$mean, col = cols[s], lwd = 2, lty = ltys[p])
   }
-  legend("right", bty = "n", cex = 0.85, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
+  # legend in the empty band between the narrow (~0.65-0.72) and wide (<= 0.49) lines
+  legend(95, 0.62, xjust = 1, yjust = 1, bty = "n", cex = 0.85, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
          legend = labels[c("DD_narrow", "DD_wide")])
-  panel_title("c. Who takes over: mean dispersal")
+  panel_title("c. Who takes over?",
+              expression("Short dispersers: mean " * lambda * " falls as habitat is lost"))
 }
 
 panel_d <- function() {
@@ -109,7 +118,8 @@ panel_d <- function() {
   med1 <- sapply(c("DD_narrow", "DD_wide"), function(s) sr$median_lambda[sr$scenario == s & sr$rank == 1])
   legend("topright", bty = "n", cex = 0.8, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
          legend = sprintf("DD %s (rank 1: median %.2f)", c("narrow", "wide"), unlist(med1)))
-  panel_title("d. Who survives: the shortest dispersers")
+  panel_title("d. Who persists?",
+              "The shortest dispersers in each run, from burn-in to the end")
 }
 
 panel_e <- function() {
@@ -124,11 +134,12 @@ panel_e <- function() {
   }
   legend("topright", bty = "n", cex = 0.85, col = cols[c("DD_narrow", "DD_wide")], lwd = 2,
          legend = labels[c("DD_narrow", "DD_wide")])
-  panel_title("e. Present at the end (incl. returns)")
+  panel_title("e. Who is present at the end?",
+              "Short dispersers, even counting immigrant returns")
 }
 
 panels <- list(a = panel_a, b = panel_b, c = panel_c, d = panel_d, e = panel_e)
-set_par <- function(cex = 1) par(mar = c(4.4, 4.6, 2.6, 1), mgp = c(2.6, 0.7, 0), las = 1, cex.axis = 0.9, cex = cex)
+set_par <- function(cex = 1) par(mar = c(4.4, 4.6, 3.6, 1), mgp = c(2.6, 0.7, 0), las = 1, cex.axis = 0.9, cex = cex)
 
 # Landscape: a a b / c d e        Vertical (for a narrow page): a a / b c / d e
 draw_main <- function(vertical = FALSE) {

@@ -9,7 +9,7 @@
 #   - birth first (de Jager & Pos 2026): a random tree sends one seed to a cell
 #     drawn from its dispersal kernel e^(-distance/lambda) over an 11 x 11 window;
 #     a seed aimed at a destroyed or off-grid cell is lost; otherwise it replaces
-#     a random tree in the target cell (zero-sum: 75 trees per habitat cell)
+#     a random tree in the target cell (zero-sum: n_trees = 50 trees per habitat cell)
 #   - immigration from a neutral metacommunity (plan v4, 04/12): with probability
 #     m per attempt, a species from a regional pool replaces a random tree in a
 #     random habitat cell. The pool (theta = 50, 100,000 trees) is built with the
@@ -389,7 +389,7 @@ destroy_cells <- function(state, cells) {
 
 # Species in the whole landscape (habitat cells only).
 # as.vector() matters: unique() on a MATRIX returns its unique ROWS, so without it
-# the "richness" would be (distinct cells x 75) instead of the number of species.
+# the "richness" would be (distinct cells x n_trees) instead of the number of species.
 landscape_richness <- function(state) {
   species_richness(as.vector(state$trees[state$habitat, ]))
 }
