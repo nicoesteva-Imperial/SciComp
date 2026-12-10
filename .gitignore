@@ -12,3 +12,11 @@
 
 # Part 3 per-run HPC files (about 1,170; stay on the HPC). Commit results/part3_summary.rda and the logs instead.
 results/part3_runs/*.rda
+
+# Editor settings and local test output
+.vscode/
+sandbox/
+# Pilot per-run files (summary kept)
+results/part3_pilot/
+results/part3_pilot2/*
+!results/part3_pilot2/pilot2_summary.rda
