@@ -582,3 +582,25 @@ Useful prompts:
 - "is it worth including the large one?"
 - "result section isn't absolutely necessary according to the assignment… can we add them to the caption of fig 2?"
 - "it is important to explain why DD narrow vs wide differ logically and ecologically within our proposed system"
+
+### 2026-12-10 – Report check against the rubric; Parts 1 and 2 write-up (draft: rewrite in my own words)
+**Part 3 checked against the brief and rubric.** Word count after the fixes. Every number in the captions and Discussion was checked against `results/part3_table1.csv` and `part3_analysis.rda`. Errors found.
+
+**References.**
+- Zhou and Zhang (2008) was cited but missing from the list. Added; DOI checked.
+- Claude Code advised deleting three uncited references (Brooks, Etienne, Fukami). That would have left 9, below the 10 in my notes. I caught it. Instead I cited Brooks *et al.* (1999) in the Introduction (time lag in bird extinctions) and Etienne (2005) for θ = 50 in the Methods, and dropped Fukami. 12 references, all cited.
+- All 11 DOIs checked against Crossref. List unnumbered (Harvard), titles italic.
+
+**Parts 1 and 2 write-up.** Captions (≤ 100 words) and explanations (≤ 150) drafted.
+- **Part 1:** I wanted the explanation to cover the jump and drop at the start. My first idea was that nothing dies until the new generation is ready. That was wrong: 60 of the 100 adults die in month 1. The drop comes from no replacement: newborns need at least three months to become adults, so adults fall 100 → 40 → 16 → 6 while juveniles also die, and the total falls from 300 to 195 by month 4. Then the first cohort matures and growth settles at λ = 1.039.
+- **Part 2:** dynamic equilibrium (~26 species) from both starts, rare species dominating (~10 singletons), then the coalescence work for the stretch goal (expected richness 25.9; mean forgetting time 62 generations; exact burn-in of 100 in this run).
+
+**Figures.** PNG versions (300 dpi) of the Part 1 and 2 figures, horizontal and vertical, made from the existing PDFs. Rerunning the Part 2 script would change the snapshot counts (time budget), so the PNGs were rendered from the PDFs to match the captions exactly.
+
+**Reflection.** The rubric check found real errors I hadn't seen (the replicate wording, figure citations that didn't match the panels). But it also made a mistake of its own with the references, which I only caught because I remembered my notes. Lesson: check AI advice against my own notes and the brief, not just against what sounds right.
+
+**Next.** Last report fixes ("λ = 0.8" spacing, italic *et al.*), assemble Parts 1–3 into one PDF, submit, commit and push.
+
+**AI use.** I decided the Discussion structure, which references to keep, the Part 1 explanation of the jump and drop, and which AI additions to remove. Claude Code checked the report against the rubric and the results files, verified the DOIs, restructured the Discussion so that it fit teh word count correctly, and verified the Parts 1 and 2 texts, and made the PNGs. Useful prompts:
+- "check this, check it against the rubric, and judge it? do a word count and double check the references"
+- "explaining that since there are only adults at the beginning there is no death until the new generation is ready … then the drop, then the steady growth"
